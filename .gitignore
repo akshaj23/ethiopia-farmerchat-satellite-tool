@@ -1,0 +1,6 @@
+# publish only the tool and the code that builds it
+/*
+!/.gitignore
+!/README.md
+!/index.html
+!/pipeline/

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ethiopia: FarmerChat use and satellite signals</title>
+<style>
+:root{--bg:#fcfcfb;--panel:#ffffff;--ink:#0b0b0b;--ink2:#52514e;--muted:#8a8984;--line:#e2e1dc;--blue:#2a78d6;--orange:#eb6834;--green:#008300;--none:#e9e8e4}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{display:flex;flex-direction:column;margin:0;font:14px/1.45 -apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+header{padding:14px 20px 8px;border-bottom:1px solid var(--line);display:flex;gap:18px;align-items:baseline;flex-wrap:wrap}
+h1{font-size:18px;margin:0;font-weight:600}
+header .sub{color:var(--ink2);font-size:13px}
+.tabs{margin-left:auto;display:flex;gap:4px}
+.tabs button{border:1px solid var(--line);background:var(--panel);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit;color:var(--ink2)}
+.tabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.controls{display:flex;gap:16px;align-items:center;padding:10px 20px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--panel)}
+.controls label{font-size:12px;color:var(--ink2);display:flex;flex-direction:column;gap:3px}
+select,input[type=checkbox]{font:inherit}
+select{padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;min-width:230px}
+.slider{flex:1;min-width:320px;display:flex;flex-direction:column;gap:2px}
+.slider .row{display:flex;align-items:center;gap:10px}
+#mlabel{font-weight:600;font-size:16px;min-width:110px}
+input[type=range]{flex:1;accent-color:var(--blue)}
+#play{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 10px;cursor:pointer}
+.band{position:relative;height:8px;background:var(--none);border-radius:4px;margin:0 2px}
+.band span{position:absolute;top:0;height:8px;background:var(--blue);opacity:.55;border-radius:4px}
+.bandlab{font-size:11px;color:var(--muted)}
+main{display:grid;grid-template-columns:minmax(420px,1fr) 380px;gap:0;flex:1;min-height:0}
+#mapwrap{position:relative;overflow:hidden;background:#f4f3ef;min-height:0}
+svg#map{width:100%;height:100%}
+.zone{stroke:#b4b3ad;stroke-width:.6px;vector-effect:non-scaling-stroke;cursor:pointer}
+.l3 .zone{stroke-width:.3px}
+.zone:hover{stroke:#111;stroke-width:1.4px}
+.zone.sel{stroke:#111;stroke-width:2.2px}
+.zone.doc{stroke:#6250d6;stroke-width:1.8px}
+#legend{position:absolute;left:14px;bottom:14px;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;min-width:210px}
+#legend .bar{height:10px;border-radius:3px;margin:5px 0 2px}
+#legend .tk{display:flex;justify-content:space-between;color:var(--ink2)}
+#nodata{position:absolute;left:14px;top:12px;background:#fff7e6;border:1px solid #f0d9a8;color:#6b4e00;padding:6px 10px;border-radius:6px;font-size:12px;display:none;max-width:360px}
+#tip{position:fixed;pointer-events:none;background:#111;color:#fff;padding:6px 9px;border-radius:6px;font-size:12px;display:none;z-index:9;max-width:260px}
+aside{min-height:0;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px 16px}
+aside h2{margin:0 0 2px;font-size:16px}
+aside .meta{color:var(--ink2);font-size:12px;margin-bottom:10px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+.kpi b{display:block;font-size:17px}.kpi span{font-size:11px;color:var(--ink2)}
+.chart h3{font-size:12px;margin:12px 0 2px;color:var(--ink2);font-weight:600}
+.chart svg{width:100%;height:84px;display:block}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{padding:4px 6px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+.hint{color:var(--muted);font-size:12px}
+#results{display:none;padding:18px 24px;max-width:1100px;overflow:auto;flex:1;min-height:0}
+#results h2{font-size:16px;margin:16px 0 6px}
+.grid2{display:grid;grid-template-columns:minmax(380px,520px) 1fr;gap:24px}
+.note{background:#f4f3ef;border-radius:8px;padding:10px 12px;color:var(--ink2);font-size:13px}
+@media(max-width:900px){main{grid-template-columns:1fr;height:auto}#mapwrap{height:60vh}aside{border-left:0;border-top:1px solid var(--line)}.grid2{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header>
+  <h1>Ethiopia: FarmerChat use and satellite signals</h1>
+  <span class="sub" id="sub"><span id="subz">91 admin-2 zones</span> · FarmerChat Oct 2025 – May 2026 · MODIS NDVI and CHIRPS rainfall 2018 – Oct 2026</span>
+  <div class="tabs"><button id="t1" class="on">Map</button><button id="t2">Results</button></div>
+</header>
+<div class="controls" id="ctl">
+  <label>Zone level
+    <select id="level">
+      <option value="2">Admin 2 – zones (91)</option>
+      <option value="3">Admin 3 – woredas (1,082)</option>
+    </select></label>
+  <label>Layer
+    <select id="layer">
+      <option value="usage_pc">FarmerChat queries per 1,000 people</option>
+      <option value="usage_n">FarmerChat queries (count)</option>
+      <option value="wp">Share of questions about weather or planting</option>
+      <option value="shift_green">Green-up shift: days earlier or later than 2018–24 (2026 season)</option>
+      <option value="shift_len">Season length shift vs 2018–24 (2026 season)</option>
+      <option value="shift_peak">Peak greenness shift vs 2018–24 (2026 season)</option>
+      <option value="tier">FarmerChat usage group (whole period)</option>
+      <option value="ndvi">Crop greenness (NDVI, cropland only)</option>
+      <option value="ndvi_anom">Greenness vs the 2018–24 normal for the month</option>
+      <option value="rain">Rainfall (mm in month)</option>
+      <option value="rain_anom">Rainfall vs the 2018–24 normal for the month (%)</option>
+    </select></label>
+  <label><span>Compare</span>
+    <span><input type="checkbox" id="diff"> show change from previous month</span></label>
+  <label><span>Season shifts</span>
+    <span><input type="checkbox" id="adj"> remove the effect of rainfall</span></label>
+  <label><span>Regions</span>
+    <span><input type="checkbox" id="doc"> outline regions named in Digital Green documents</span></label>
+  <div class="slider">
+    <div class="row"><button id="play">▶ Play</button><span id="mlabel"></span><input type="range" id="month" min="0" value="0" step="1"></div>
+    <div class="band" id="band"></div>
+    <div class="bandlab">Blue bar: months that have FarmerChat records</div>
+  </div>
+</div>
+<main id="mainv">
+  <div id="mapwrap"><svg id="map"></svg><div id="nodata"></div><div id="legend"></div></div>
+  <aside id="side"><h2>Click a zone</h2><div class="hint">Pick any zone on the map to see its queries, greenness and rainfall over time.</div></aside>
+</main>
+<div id="results">
+  <h2>Did high-use zones change more in 2026?</h2>
+  <div class="note">Each dot is a zone with at least 30 FarmerChat queries (Addis Ababa, Dire Dawa and Finfine excluded as urban). The vertical axis is how far the 2026 main-season value is from the zone's own 2018–24 average, after removing what that year's rainfall would explain. 2024 is shown as a comparison: FarmerChat did not exist then, so a link in 2024 that is as strong as the 2026 link would point to ordinary differences between zones and not to the service. (2025 could not be used: the public MODIS catalogue has no scenes for August to October 2025.)</div>
+  <div class="controls" style="padding:10px 0;border:0;background:none">
+    <label>Season measure<select id="rmetric">
+      <option value="greenup_doy">Green-up date (days; negative = earlier)</option>
+      <option value="peak_ndvi">Peak greenness (NDVI)</option>
+      <option value="season_len">Season length (days)</option>
+    </select></label>
+    <label>Year<select id="ryear"><option value="2026">2026 (after FarmerChat began)</option><option value="2024">2024 (before; comparison only)</option></select></label>
+    <label>Usage measure<select id="rusage"><option value="q_per_1000">Queries per 1,000 people</option><option value="q_per_1000_within_region">Queries per 1,000, compared within region only</option><option value="wp_share">Weather/planting share</option></select></label>
+  </div>
+  <div class="grid2"><div id="scatter"></div><div id="rtable"></div></div>
+  <h2>How to read this</h2>
+  <div class="note" id="caveats"></div>
+</div>
+<div id="tip"></div>
+<script>
+const DATA=/*DATA*/null;
+const GEO=/*GEO*/null;
+const DATA3=/*DATA3*/null, GEO3=/*GEO3*/null;
+const months=DATA.months, byCode2={}; DATA.zones.forEach(z=>byCode2[z.pcode]=z);
+// Admin 3: each woreda has its own satellite series. FarmerChat usage only exists per admin-2 zone, so a woreda
+// carries its parent zone's usage fields (queries, topics, usage group) and is flagged `inherited`.
+const Z3=DATA3.zones.map(w=>{const p=byCode2[w.parent];return Object.assign({},p,{pcode:w.pcode,name:w.name,region:w.region,pop:w.pop,upop:p.pop,area:w.area,
+  ndvi:w.ndvi,ndvi_anom:w.ndvi_anom,rain:w.rain,rain_anom:w.rain_anom,pheno:w.pheno,inherited:true,parentName:p.name})});
+const byCode3={}; Z3.forEach(z=>byCode3[z.pcode]=z);
+GEO.features.forEach(f=>f.properties.code=f.properties.adm2_pcode);GEO3.features.forEach(f=>f.properties.code=f.properties.adm3_pcode);
+let level=2, Z=DATA.zones, byCode=byCode2, FE={};
+const FC0=months.indexOf('2025-10'), FC1=months.indexOf('2026-05');
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtM=m=>MN[+m.slice(5)-1]+' '+m.slice(0,4);
+// ---- colour ramps (sequential: one hue light->dark; diverging: orange - grey - blue) ----
+const lerp=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const ramp=(stops)=>t=>{t=Math.max(0,Math.min(1,t));const n=stops.length-1,i=Math.min(n-1,Math.floor(t*n));const c=lerp(stops[i],stops[i+1],t*n-i);return `rgb(${c})`};
+const SEQ={blue:ramp(['#dce9f8','#a9cbf0','#5b9be0','#2a78d6','#154c92'].map(hex)),
+           green:ramp(['#e0efd6','#b7dca3','#63b34f','#008300','#054d0a'].map(hex)),
+           aqua:ramp(['#d9f1e7','#a4e0c8','#4cc29a','#1baf7a','#0d6a4a'].map(hex))};
+const DIV=ramp(['#c2410c','#f19a73','#ecebe7','#7fb0ea','#1d5fb8'].map(hex));
+const LAYERS={
+ usage_pc:{label:'Queries per 1,000 people',seq:SEQ.blue,fc:true,sqrt:true,fmt:v=>v.toFixed(2),dom:[0,.12],get:(z,i)=>z.q[i]/(z.upop||z.pop)*1000},
+ usage_n:{label:'Queries',seq:SEQ.blue,fc:true,sqrt:true,fmt:v=>Math.round(v),dom:[0,40],get:(z,i)=>z.q[i]},
+ wp:{label:'Weather or planting share',seq:SEQ.blue,fc:true,fmt:v=>(v*100).toFixed(0)+'%',dom:[0,.5],get:(z,i)=>z.q[i]>=5?z.wp[i]/z.q[i]:null},
+ ndvi:{label:'NDVI',seq:SEQ.green,fmt:v=>v.toFixed(2),dom:[.15,.75],get:(z,i)=>z.ndvi[i]},
+ ndvi_anom:{label:'NDVI vs normal',div:true,fmt:v=>(v>0?'+':'')+v.toFixed(3),dom:[-.15,.15],get:(z,i)=>z.ndvi_anom[i]},
+ rain:{label:'Rainfall (mm)',seq:SEQ.aqua,fmt:v=>Math.round(v),dom:[0,300],get:(z,i)=>z.rain[i]},
+ shift_green:{label:'Green-up shift (days)',div:true,static:true,shiftlab:['earlier','later'],fmt:v=>(v>0?'+':'')+v.toFixed(0)+' days',dom:[-20,20],get:z=>pv(z,'greenup_doy')},
+ shift_len:{label:'Season length shift (days)',div:true,static:true,shiftlab:['shorter','longer'],fmt:v=>(v>0?'+':'')+v.toFixed(0)+' days',dom:[-30,30],get:z=>pv(z,'season_len')},
+ shift_peak:{label:'Peak greenness shift (NDVI)',div:true,static:true,shiftlab:['lower','higher'],fmt:v=>(v>0?'+':'')+v.toFixed(3),dom:[-.15,.15],get:z=>pv(z,'peak_ndvi')},
+ tier:{label:'Usage group',cat:true,fmt:v=>TIERNAME[v]||'none',get:(z)=>z.tier},
+ rain_anom:{label:'Rainfall vs normal (%)',div:true,fmt:v=>(v>0?'+':'')+Math.round(v)+'%',dom:[-100,100],get:(z,i)=>z.rain_anom[i]}
+};
+const TIERCOL={high:'#154c92',mid:'#5b9be0',low:'#bcd7f3',minimal:'#e9e8e4',none:'#e9e8e4'};
+const TIERNAME={high:'high use (top third)',mid:'middle third',low:'low use (bottom third)',minimal:'fewer than 30 queries',none:'no queries'};
+function pv(z,k){const p=z.pheno&&z.pheno['2026'];if(!p)return null;const v=p[k+(document.getElementById('adj').checked?'_adj':'_dev')];return v==null?null:v}
+let sel=null, cur=Math.max(0,FC0), layerKey='usage_pc';
+// ---- map geometry ----
+const lat0=9, kx=Math.cos(lat0*Math.PI/180);
+let minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9;
+const proj=([lo,la])=>[(lo-33)*kx,(15-la)];
+function prep(G){G.features.forEach(f=>{const polys=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;f._p=polys;polys.forEach(r=>r[0].forEach(c=>{const[x,y]=proj(c);minx=Math.min(minx,x);maxx=Math.max(maxx,x);miny=Math.min(miny,y);maxy=Math.max(maxy,y)}))})}
+prep(GEO);
+const svg=document.getElementById('map');svg.setAttribute('viewBox',`${minx-.2} ${miny-.2} ${maxx-minx+.4} ${maxy-miny+.4}`);
+const NS='http://www.w3.org/2000/svg';
+const LV={};
+function buildLevel(n,G){const grp=document.createElementNS(NS,'g');svg.appendChild(grp);const fe={};
+  G.features.forEach(f=>{const code=f.properties.code,p=document.createElementNS(NS,'path');
+    p.setAttribute('d',f._p.map(poly=>poly.map(r=>'M'+r.map(c=>proj(c).map(v=>v.toFixed(3)).join(',')).join('L')+'Z').join('')).join(''));
+    p.setAttribute('fill-rule','evenodd');p.setAttribute('class','zone');p.dataset.code=code;f._el=p;fe[code]=f;grp.appendChild(p);
+    p.addEventListener('click',()=>{sel=code;paint();panel()});
+    p.addEventListener('mousemove',e=>tip(e,code));p.addEventListener('mouseleave',()=>document.getElementById('tip').style.display='none')});
+  LV[n]={g:grp,FE:fe,Z:n===2?DATA.zones:Z3,byCode:n===2?byCode2:byCode3}}
+buildLevel(2,GEO);
+function setLevel(n){
+  if(!LV[n]){prep(GEO3);buildLevel(3,GEO3)}
+  level=n;Z=LV[n].Z;byCode=LV[n].byCode;FE=LV[n].FE;sel=null;
+  svg.classList.toggle('l3',n===3);
+  Object.keys(LV).forEach(k=>LV[k].g.style.display=(+k===n)?'':'none');
+  document.getElementById('subz').textContent=n===2?'91 admin-2 zones':'1,082 admin-3 woredas (usage shown for parent zone)';
+  document.getElementById('level').value=n;
+  const w=n===2?'zone':'woreda';
+  document.getElementById('side').innerHTML='<h2>Click a '+w+'</h2><div class="hint">Pick any '+w+' on the map to see its '+(n===2?'queries, ':'')+'greenness and rainfall over time.'+(n===3?' FarmerChat usage is only recorded per admin-2 zone, so usage layers and usage charts show the woreda\'s parent zone.':'')+'</div>';
+  document.getElementById('tip').style.display='none';
+  paint();
+}
+FE=LV[2].FE;
+// ---- values ----
+function value(z,key,i){
+  const L=LAYERS[key];
+  if(document.getElementById('diff').checked&&!LAYERS[key].div&&key!=='wp'){
+    if(i===0)return null;const a=L.get(z,i),b=L.get(z,i-1);return(a==null||b==null)?null:a-b;}
+  return L.get(z,i);
+}
+function scaleFor(key){
+  const L=LAYERS[key], diff=document.getElementById('diff').checked&&!L.div&&key!=='wp';
+  if(L.div)return{f:v=>DIV((v-L.dom[0])/(L.dom[1]-L.dom[0])),dom:L.dom,div:true};
+  if(diff){const m=L.dom[1]-L.dom[0];const d=[-m/2,m/2];return{f:v=>DIV((v-d[0])/(d[1]-d[0])),dom:d,div:true,delta:true}}
+  return{f:v=>{const u=Math.max(0,Math.min(1,(v-L.dom[0])/(L.dom[1]-L.dom[0])));return L.seq(L.sqrt?Math.sqrt(u):u)},dom:L.dom};
+}
+function paint(){
+  document.getElementById('mlabel').textContent=fmtM(months[cur]);
+  const outline=document.getElementById('doc').checked;
+  Z.forEach(z=>{const f=FE[z.pcode];if(f)f._el.classList.toggle('doc',outline&&z.documented)});
+  if(layerKey==='tier'){
+    document.getElementById('nodata').style.display='none';
+    Z.forEach(z=>{const f=FE[z.pcode];if(!f)return;f._v=z.tier;f._el.setAttribute('fill',TIERCOL[z.tier]);f._el.classList.toggle('sel',z.pcode===sel)});
+    document.getElementById('legend').innerHTML='<b>Usage group, Oct 2025 – May 2026</b>'+['high','mid','low','minimal'].map(k=>`<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><i style="width:12px;height:12px;background:${TIERCOL[k]};border:1px solid #ccc;display:inline-block"></i>${TIERNAME[k]}</div>`).join('')+'<div class="hint" style="margin-top:4px">Groups use queries per 1,000 people among zones with 30+ queries. Addis Ababa, Dire Dawa and Finfine are excluded as urban.</div>'+(outline?'<div style="margin-top:4px"><i style="width:12px;height:12px;border:2px solid #6250d6;display:inline-block"></i> region named in Digital Green documents</div>':'');
+    if(level===3)document.getElementById('legend').innerHTML+='<div class="hint" style="margin-top:4px">Admin 3: each woreda shows its parent zone\'s group.</div>';if(sel)panel();return;
+  }
+  const L=LAYERS[layerKey],S=scaleFor(layerKey),noFC=L.fc&&(cur<FC0||cur>FC1);
+  const nd=document.getElementById('nodata');
+  nd.style.display=(noFC||L.static)?'block':'none';nd.textContent=L.static?'Whole 2026 main season (planting to peak, about Mar–Oct) compared with the zone\'s own 2018–24 average. The month slider does not change this layer. Grey = no clear single season or too little data.':'No FarmerChat records for '+fmtM(months[cur])+'. The dataset covers Oct 2025 to May 2026.';
+  Z.forEach(z=>{const f=FE[z.pcode];if(!f)return;
+    const v=noFC?null:value(z,layerKey,cur);
+    f._el.setAttribute('fill',v==null?'#e9e8e4':S.f(v));f._el.classList.toggle('sel',z.pcode===sel);f._v=v});
+  document.getElementById('mlabel').textContent=fmtM(months[cur]);
+  const dm=S.dom,fmt=L.fmt,grad=S.div?'linear-gradient(90deg,#c2410c,#f19a73,#ecebe7,#7fb0ea,#1d5fb8)':`linear-gradient(90deg,${[0,.25,.5,.75,1].map(t=>L.seq(L.sqrt?Math.sqrt(t):t)).join(',')})`;
+  const dtxt=S.delta?' (change from previous month)':'';
+  document.getElementById('legend').innerHTML=`<b>${L.label}${dtxt}</b><div class="bar" style="background:${grad}"></div><div class="tk"><span>${S.delta?(dm[0]<0?'−':'')+fmt(Math.abs(dm[0])):fmt(dm[0])}</span><span>${S.div?(S.delta?'0':(L.static?'no change':(layerKey==='ndvi_anom'||layerKey==='rain_anom'?'normal':''))):''}</span><span>${(S.div&&dm[1]>0&&!String(fmt(dm[1])).startsWith('+')?'+':'')+fmt(dm[1])}</span></div>${L.shiftlab?`<div class="tk"><span>${L.shiftlab[0]}</span><span>${L.shiftlab[1]}</span></div>`:''}<div class="tk" style="margin-top:4px"><span style="display:inline-flex;align-items:center;gap:5px"><i style="width:10px;height:10px;background:#e9e8e4;display:inline-block;border:1px solid #ccc"></i>no data</span></div>`;
+  if(level===3&&L.fc)document.getElementById('legend').innerHTML+='<div class="hint" style="margin-top:4px">Admin 3: usage is only known per admin-2 zone, so each woreda shows its parent zone\'s value.</div>';
+  if(sel)panel(true);
+}
+function tip(e,code){const z=byCode[code],t=document.getElementById('tip');if(!z)return;const f=FE[code];
+  const v=f._v;t.style.display='block';t.style.left=(e.clientX+12)+'px';t.style.top=(e.clientY+12)+'px';
+  t.innerHTML=`<b>${z.name}</b> · ${z.inherited?z.parentName+' zone · ':''}${z.region}<br>${LAYERS[layerKey].label}: ${v==null?'no data':LAYERS[layerKey].fmt(v)}<br>FarmerChat queries this month${z.inherited?' (parent zone)':''}: ${z.q[cur]}${z.documented?'<br>Region named in Digital Green documents':''}`}
+// ---- side panel ----
+function spark(vals,color,kind,fmt){
+  const W=348,H=84,pl=4,pr=4,pt=6,pb=16,n=vals.length;
+  const nums=vals.filter(v=>v!=null);if(!nums.length)return'<div class="hint">No data</div>';
+  let lo=Math.min(...nums,kind==='bar'||kind==='anom'?0:1e9),hi=Math.max(...nums,kind==='anom'?0:-1e9);if(lo===hi){hi=lo+1}
+  if(kind==='anom'){const m=Math.max(Math.abs(lo),Math.abs(hi));lo=-m;hi=m}
+  const x=i=>pl+(W-pl-pr)*i/(n-1),y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));
+  let s=`<svg viewBox="0 0 ${W} ${H}">`;
+  const fcx0=x(FC0)-3,fcx1=x(FC1)+3;s+=`<rect x="${fcx0}" y="${pt}" width="${fcx1-fcx0}" height="${H-pt-pb}" fill="#2a78d6" opacity=".07"/>`;
+  if(kind==='anom'||lo<0)s+=`<line x1="${pl}" x2="${W-pr}" y1="${y(0)}" y2="${y(0)}" stroke="#bbb" stroke-width="1"/>`;
+  if(kind==='bar'||kind==='anom'){const bw=(W-pl-pr)/n*.62;vals.forEach((v,i)=>{if(v==null)return;const y0=y(Math.max(0,lo)),y1=y(v);s+=`<rect x="${x(i)-bw/2}" y="${Math.min(y0,y1)}" width="${bw}" height="${Math.max(1,Math.abs(y0-y1))}" fill="${kind==='anom'?(v<0?'#eb6834':'#2a78d6'):color}"><title>${fmtM(months[i])}: ${fmt(v)}</title></rect>`})}
+  else{let d='';vals.forEach((v,i)=>{if(v==null)return;d+=(d&&vals[i-1]!=null?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)});s+=`<path d="${d}" fill="none" stroke="${color}" stroke-width="2"/>`;
+    vals.forEach((v,i)=>{if(v!=null)s+=`<circle cx="${x(i)}" cy="${y(v)}" r="6" fill="transparent"><title>${fmtM(months[i])}: ${fmt(v)}</title></circle>`})}
+  s+=`<line x1="${x(cur)}" x2="${x(cur)}" y1="${pt}" y2="${H-pb}" stroke="#111" stroke-width="1.2" stroke-dasharray="3 2"/>`;
+  [0,6,12,18,n-1].forEach(i=>{if(i<n)s+=`<text x="${x(i)}" y="${H-3}" font-size="9.5" fill="#8a8984" text-anchor="${i===0?'start':i===n-1?'end':'middle'}">${MN[+months[i].slice(5)-1]} ${months[i].slice(2,4)}</text>`});
+  return s+'</svg>';
+}
+function shiftRow(ph){const p=ph['2026'];if(!p)return'';const f=(v,d)=>v==null?'–':((v>0?'+':'')+v.toFixed(d));const a=document.getElementById('adj').checked,k=a?'_adj':'_dev';
+  return`<tr><td>2026 shift${a?' (rain removed)':''}</td><td>${f(p['greenup_doy'+k],0)}</td><td>${f(p['peak_ndvi'+k],2)}</td><td>${f(p['season_len'+k],0)}</td></tr>`}
+function mixChart(z){
+  const S=[['Weather','#2a78d6',z.mx_weather],['Planting','#eb6834',z.mx_planting],['Pests','#1baf7a',z.mx_pest],['Fertilizer','#eda100',z.mx_fert]];
+  const W=348,H=120,pl=26,pr=6,pt=8,pb=18,n=FC1-FC0+1;
+  const x=i=>pl+(W-pl-pr)*i/(n-1),y=v=>pt+(H-pt-pb)*(1-v/0.6);
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="height:120px">`;
+  [0,.2,.4,.6].forEach(g=>s+=`<line x1="${pl}" x2="${W-pr}" y1="${y(g)}" y2="${y(g)}" stroke="#eee"/><text x="${pl-4}" y="${y(g)+3}" font-size="9" fill="#8a8984" text-anchor="end">${Math.round(g*100)}%</text>`);
+  S.forEach(([nm,c,arr])=>{let d='',pts='';for(let i=0;i<n;i++){const q=z.q[FC0+i];if(q<5)continue;const v=Math.min(.6,arr[FC0+i]/q);d+=(d&&z.q[FC0+i-1]>=5?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1);pts+=`<circle cx="${x(i)}" cy="${y(v)}" r="6" fill="transparent"><title>${nm}, ${fmtM(months[FC0+i])}: ${Math.round(arr[FC0+i]/q*100)}% of ${q} questions</title></circle><circle cx="${x(i)}" cy="${y(v)}" r="2.5" fill="${c}" stroke="#fff" stroke-width="1.5"/>`}
+    s+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="2"/>${pts}`});
+  for(let i=0;i<n;i++)s+=`<text x="${x(i)}" y="${H-4}" font-size="9" fill="#8a8984" text-anchor="middle">${MN[+months[FC0+i].slice(5)-1]}</text>`;
+  if(cur>=FC0&&cur<=FC1)s+=`<line x1="${x(cur-FC0)}" x2="${x(cur-FC0)}" y1="${pt}" y2="${H-pb}" stroke="#111" stroke-width="1.2" stroke-dasharray="3 2"/>`;
+  const leg=S.map(([nm,c])=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><i style="width:14px;height:3px;background:${c};display:inline-block"></i>${nm}</span>`).join('');
+  return `<div class="hint" style="margin:2px 0">${leg}</div>${s}</svg><div class="hint">Share of the month's questions that mention each topic (a question can mention more than one). Months with fewer than 5 questions are left out.</div>`;
+}
+function panel(){
+  const z=byCode[sel];if(!z)return;const side=document.getElementById('side');
+  const ph=z.pheno||{};const rows=['2024','2025','2026'].map(y=>{const p=ph[y];const f=(v,d)=>v==null?'–':v.toFixed(d);
+    return`<tr><td>${y}</td><td>${p?f(p.greenup_doy,0):'–'}</td><td>${p?f(p.peak_ndvi,2):'–'}</td><td>${p?f(p.season_len,0):'–'}</td></tr>`}).join('');
+  side.innerHTML=`<h2>${z.name}</h2><div class="meta">${z.inherited?z.parentName+' zone · ':''}${z.region} · ${z.pop.toLocaleString()} people · ${z.area.toLocaleString()} km²${z.documented?' · region named in Digital Green documents':''}${z.urban?' · urban, excluded from tests':''}${!z.analysed&&!z.urban?' · fewer than 30 queries, excluded from tests':''}${z.inherited&&z.area<25?' · smaller than a 1 km satellite cell: values are those of the surrounding cell':''}</div>
+  <div class="kpis"><div class="kpi"><b>${z.queries_total}</b><span>FarmerChat queries, Oct 25 – May 26${z.inherited?' (parent zone)':''}</span></div>
+  <div class="kpi"><b>${TIERNAME[z.tier]?z.tier:'–'}</b><span>usage group${z.inherited?' (parent zone)':''}</span></div><div class="kpi"><b>${z.wp_share==null?'–':Math.round(z.wp_share*100)+'%'}</b><span>about weather or planting</span></div></div>
+  <div class="chart"><h3>Queries per month${z.inherited?' (parent zone: '+z.parentName+')':''}</h3>${spark(z.q,'#2a78d6','bar',v=>v+' queries')}</div>
+  <div class="chart"><h3>What farmers asked about, by month${z.inherited?' (parent zone)':''}</h3>${mixChart(z)}</div>
+  <div class="chart"><h3>Greenness vs normal (NDVI)</h3>${spark(z.ndvi_anom,'#008300','anom',v=>(v>0?'+':'')+v.toFixed(3))}</div>
+  <div class="chart"><h3>Rainfall vs normal (%)</h3>${spark(z.rain_anom,'#1baf7a','anom',v=>(v>0?'+':'')+Math.round(v)+'%')}</div>
+  <div class="chart"><h3>Main season (Meher) markers</h3><table><tr><th></th><th>Green-up day of year</th><th>Peak NDVI</th><th>Length (days)</th></tr>${rows}${shiftRow(ph)}</table>
+  <div class="hint" style="margin-top:6px">Shaded band in charts = months with FarmerChat records. Dashed line = month on the slider.</div></div>`;
+}
+// ---- controls ----
+const mr=document.getElementById('month');mr.max=months.length-1;mr.value=cur;
+mr.oninput=()=>{cur=+mr.value;paint()};
+document.getElementById('level').onchange=e=>setLevel(+e.target.value);
+document.getElementById('layer').onchange=e=>{layerKey=e.target.value;paint()};
+document.getElementById('diff').onchange=paint;document.getElementById('doc').onchange=paint;document.getElementById('adj').onchange=()=>{paint();if(sel)panel()};
+const band=document.getElementById('band');band.innerHTML=`<span style="left:${FC0/(months.length-1)*100}%;width:${(FC1-FC0)/(months.length-1)*100}%"></span>`;
+let timer=null;document.getElementById('play').onclick=function(){if(timer){clearInterval(timer);timer=null;this.textContent='▶ Play';return}
+  this.textContent='❚❚ Pause';timer=setInterval(()=>{cur=(cur+1)%months.length;mr.value=cur;paint()},700)};
+// ---- results tab ----
+const sd=(a)=>Math.sqrt(a.reduce((s,v)=>s+(v-a.reduce((x,y)=>x+y,0)/a.length)**2,0)/a.length);
+function results(){
+  const m=document.getElementById('rmetric').value,y=document.getElementById('ryear').value,u=document.getElementById('rusage').value;
+  const pts=DATA.zones.filter(z=>z.analysed&&z.pheno&&z.pheno[y]&&z.pheno[y][m+'_adj']!=null&&(u==='wp_share'?z.wp_share!=null:z.q_per_1000>0)).map(z=>({z,x:u==='wp_share'?z.wp_share:z.q_per_1000,y:z.pheno[y][m+'_adj']}));
+  const W=520,H=340,L=52,B=40,T=10,R=12;if(pts.length<5){document.getElementById('scatter').innerHTML='<div class="hint">Not enough zones with data.</div>';return}
+  const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),xmax=Math.max(...xs)*1.05,ym=Math.max(...ys.map(Math.abs))*1.1||1;
+  const X=v=>L+(W-L-R)*v/xmax,Y=v=>T+(H-T-B)*(1-(v+ym)/(2*ym));
+  const xl=u!=='wp_share'?'FarmerChat queries per 1,000 people':'Share of questions about weather or planting';
+  const unit={greenup_doy:'days',peak_ndvi:'NDVI',season_len:'days'}[m];
+  let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;background:#fff;border:1px solid var(--line);border-radius:8px"><line x1="${L}" x2="${W-R}" y1="${Y(0)}" y2="${Y(0)}" stroke="#bbb"/>`;
+  [-1,-.5,.5,1].forEach(k=>s+=`<line x1="${L}" x2="${W-R}" y1="${Y(k*ym/1.1)}" y2="${Y(k*ym/1.1)}" stroke="#eee"/><text x="${L-6}" y="${Y(k*ym/1.1)+4}" font-size="10" fill="#8a8984" text-anchor="end">${(k*ym/1.1).toFixed(m==='peak_ndvi'?2:0)}</text>`);
+  s+=`<text x="${L-6}" y="${Y(0)+4}" font-size="10" fill="#8a8984" text-anchor="end">0</text>`;
+  [0,.25,.5,.75,1].forEach(k=>s+=`<text x="${X(k*xmax)}" y="${H-22}" font-size="10" fill="#8a8984" text-anchor="middle">${u!=='wp_share'?(k*xmax).toFixed(2):Math.round(k*xmax*100)+'%'}</text>`);
+  pts.forEach(p=>s+=`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="5" fill="${y==='2026'?'#2a78d6':'#8a8984'}" stroke="#fff" stroke-width="2"><title>${p.z.name}: usage ${u!=='wp_share'?p.x.toFixed(3):Math.round(p.x*100)+'%'}, deviation ${p.y.toFixed(m==='peak_ndvi'?3:1)} ${unit}</title></circle>`);
+  s+=`<text x="${(L+W-R)/2}" y="${H-6}" font-size="11" fill="#52514e" text-anchor="middle">${xl}</text><text transform="translate(13 ${(T+H-B)/2}) rotate(-90)" font-size="11" fill="#52514e" text-anchor="middle">Rainfall-adjusted deviation from zone's own normal (${unit})</text></svg>`;
+  document.getElementById('scatter').innerHTML=s;
+  const t=DATA.tests.filter(r=>r.metric===m&&r.usage===u&&(r.year===2024||r.year===2026));
+  const rg=DATA.reg.filter(r=>r.metric===m);
+  const pl=DATA.placebo.find(r=>r.metric===m);
+  const ft=v=>v==null?'–':v.toFixed(2);
+  document.getElementById('rtable').innerHTML=`<table><tr><th>Year</th><th>Zones</th><th>Rank correlation</th><th>p-value</th></tr>${t.map(r=>`<tr><td>${r.year}${r.year===2024?' (before)':''}</td><td>${r.n}</td><td>${ft(r.spearman)}</td><td>${r.p<.01?'<0.01':r.p.toFixed(2)}</td></tr>`).join('')}</table>
+  <p class="hint">Earlier years 2019–24, as a yardstick (the same test run on years that FarmerChat could not have influenced): average ${pl?ft(pl.mean):'–'}, range ${pl?ft(pl.min):'–'} to ${pl?ft(pl.max):'–'}. This is for queries per 1,000 people.</p>
+  ${tierTable(m)}${docTable(m)}
+  ${rg.length?`<table><tr><th>Regression (log usage), controls: baseline greenness, population density</th><th>Year</th><th>Coefficient</th><th>p-value</th></tr>${rg.map(r=>`<tr><td></td><td>${r.year}</td><td>${r.coef_log_usage.toFixed(m==='peak_ndvi'?3:2)}</td><td>${r.p<.01?'<0.01':r.p.toFixed(2)}</td></tr>`).join('')}</table>`:''}`;
+}
+function tierTable(m){
+  const rows=DATA.tiers.filter(r=>r.metric===m);if(!rows.length)return'';const f=v=>v==null?'–':v.toFixed(m==='peak_ndvi'?3:1);
+  return`<h2 style="font-size:14px">Average by usage group, 2026</h2><table><tr><th>Usage group</th><th>Zones</th><th>2026</th><th>Earlier years (avg, range)</th></tr>${['low','mid','high'].map(k=>{const r=rows.find(x=>x.tier===k);return r?`<tr><td>${k}</td><td>${r.n}</td><td>${f(r.y2026)}</td><td>${f(r.prior_mean)} (${f(r.prior_min)} to ${f(r.prior_max)})</td></tr>`:''}).join('')}</table><p class="hint">Rainfall-adjusted deviation from each zone's own 2018–24 average. If 2026 sits inside the earlier-years range, it is not unusual.</p>`}
+function docTable(m){
+  const rows=DATA.docs.filter(r=>r.metric===m);if(!rows.length)return'';const ft=v=>v.toFixed(2);
+  return`<h2 style="font-size:14px">Documented regions vs other regions, 2026</h2><table><tr><th>Group</th><th>Zones</th><th>Rank correlation</th><th>p-value</th></tr>${rows.map(r=>`<tr><td>${r.documented?'Oromia, South/Central Ethiopia, Sidama':'All other regions'}</td><td>${r.n}</td><td>${ft(r.spearman)}</td><td>${r.p<.01?'<0.01':r.p.toFixed(2)}</td></tr>`).join('')}</table>`}
+['rmetric','ryear','rusage'].forEach(id=>document.getElementById(id).onchange=results);
+document.getElementById('caveats').innerHTML=`<ul style="margin:0;padding-left:18px">
+<li>A high correlation here would show an association, not proof that FarmerChat caused a change. Zones that use the app more may differ in other ways (roads, phone coverage, income, crops).</li>
+<li>FarmerChat records only cover English-preferring users, so they reflect a small and probably better-connected part of the farming population.</li>
+<li>The satellite reads about 1 km pixels weighted to cropland. Many Ethiopian plots are far smaller than that, so zone averages are the only reliable level.</li>
+<li>Admin 3 (woreda) view: satellite and rainfall are computed per woreda, but FarmerChat records are only matched to admin-2 zones, so woredas show their parent zone's usage. The usage-versus-satellite tests on the Results tab stay at admin 2. Many woredas are only a few km across, so neighbouring woredas can share the same 1 km (NDVI) or 5 km (rainfall) cell and look alike.</li>
+<li>Main-season (Meher) markers come from the 16-day NDVI curve: green-up is when greenness reaches halfway between its early-season low and its peak. Zones without a clear single season are left blank.</li>
+<li>If the 2026 link is no stronger than the 2019–24 yardstick and the 2024 comparison, there is no evidence yet of an effect of FarmerChat.</li><li>The satellite series uses both MODIS Terra and Aqua. No scenes exist in the public catalogue for August to October 2025, so 2025 season markers are blank.</li><li>Usage groups come from who used the chat app. They are not an official list of Digital Green programme districts.</li></ul>`;
+// tabs
+function tab(n){document.getElementById('t1').classList.toggle('on',n===1);document.getElementById('t2').classList.toggle('on',n===2);
+  document.getElementById('mainv').style.display=n===1?'grid':'none';document.getElementById('ctl').style.display=n===1?'flex':'none';document.getElementById('results').style.display=n===2?'block':'none';if(n===2)results()}
+document.getElementById('t1').onclick=()=>tab(1);document.getElementById('t2').onclick=()=>tab(2);
+(function(){const h=new URLSearchParams(location.hash.slice(1));
+  if(h.get('layer')&&LAYERS[h.get('layer')]){layerKey=h.get('layer');document.getElementById('layer').value=layerKey}
+  if(h.get('month')){const i=months.indexOf(h.get('month'));if(i>=0){cur=i;mr.value=i}}
+  ['diff','adj','doc'].forEach(k=>{if(h.get(k)==='1')document.getElementById(k).checked=true});
+  if(h.get('level')==='3')setLevel(3);
+  if(h.get('sel')&&byCode[h.get('sel')])sel=h.get('sel');
+  paint();if(sel)panel();
+  if(h.get('tab')==='results'){if(h.get('metric'))document.getElementById('rmetric').value=h.get('metric');tab(2)}})();
+</script></body></html>

@@ -397,7 +397,7 @@ function onsetRows(){
   const rows=Object.keys(ARMS).map(c=>{const z=byCode3[c],o=ONSET.w[c]||null;if(!z)return null;
     const dev=o&&o.m!=null?o.d-o.m:null;
     const st=!o?'no onset recorded':o.p10==null||o.p90==null?'no usual range':o.d<o.p10?'earlier than usual range':o.d>o.p90?'later than usual range':'within usual range';
-    return{c,name:z.name,zone:z.parentName,arm:ARMS[c].arm,note:ARMS[c].note||'',d:o?o.d:null,m:o?o.m:null,p10:o?o.p10:null,p90:o?o.p90:null,dev,st}}).filter(Boolean);
+    return{c,name:z.name,zone:z.parentName,arm:ARMS[c].arm,d:o?o.d:null,m:o?o.m:null,p10:o?o.p10:null,p90:o?o.p90:null,dev,st}}).filter(Boolean);
   rows.slice().sort((a,b)=>(b.dev??-1e9)-(a.dev??-1e9)).forEach((r,i)=>r.rank=r.dev==null?null:i+1);
   return rows}
 function onsetTable(){
@@ -408,8 +408,8 @@ function onsetTable(){
   document.getElementById('tcount').textContent=rows.length+' woredas'+(arm==='all'?'':' in '+arm);
   const th=(key,label,cls)=>`<th data-k="${key}" class="${cls||''}${k===key?' sorted':''}" ${k===key?`data-dir="${dir<0?' ▼':' ▲'}"`:''}>${label}</th>`;
   const f=v=>v==null?'–':fdoy(v);
-  document.getElementById('otable').innerHTML='<thead><tr><th>Rank</th>'+th('name','Woreda','l')+'<th class="l">Zone</th>'+th('arm','Arm','l')+th('d','2026 onset')+'<th>Normal (median)</th><th>Usual range</th>'+th('dev','Days vs median')+'<th class="l">Status</th><th class="l">Note from registry</th></tr></thead><tbody>'+
-   rows.map(r=>`<tr data-c="${r.c}"><td>${r.rank??'–'}</td><td class="l"><b>${r.name}</b></td><td class="l">${r.zone}</td><td class="l">${r.arm}</td><td>${f(r.d)}</td><td>${f(r.m)}</td><td>${r.p10==null?'–':fdoy(r.p10)+' – '+fdoy(r.p90)}</td><td class="${r.dev>0?'late':r.dev<0?'early':''}">${r.dev==null?'–':(r.dev>0?'+':'')+r.dev}</td><td class="l">${r.st}</td><td class="l">${(r.note||'').replace(/</g,'&lt;')}</td></tr>`).join('')+'</tbody>';
+  document.getElementById('otable').innerHTML='<thead><tr><th>Rank</th>'+th('name','Woreda','l')+'<th class="l">Zone</th>'+th('arm','Arm','l')+th('d','2026 onset')+'<th>Normal (median)</th><th>Usual range</th>'+th('dev','Days vs median')+'<th class="l">Status</th></tr></thead><tbody>'+
+   rows.map(r=>`<tr data-c="${r.c}"><td>${r.rank??'–'}</td><td class="l"><b>${r.name}</b></td><td class="l">${r.zone}</td><td class="l">${r.arm}</td><td>${f(r.d)}</td><td>${f(r.m)}</td><td>${r.p10==null?'–':fdoy(r.p10)+' – '+fdoy(r.p90)}</td><td class="${r.dev>0?'late':r.dev<0?'early':''}">${r.dev==null?'–':(r.dev>0?'+':'')+r.dev}</td><td class="l">${r.st}</td></tr>`).join('')+'</tbody>';
   document.querySelectorAll('#otable th[data-k]').forEach(h=>h.onclick=()=>{const kk=h.dataset.k;osort=osort.k===kk?{k:kk,dir:-osort.dir}:{k:kk,dir:kk==='name'||kk==='arm'?1:-1};onsetTable()});
   document.querySelectorAll('#otable tbody tr').forEach(tr=>tr.onclick=()=>{const c=tr.dataset.c;tab(1);layerKey='onset_dev';document.getElementById('layer').value=layerKey;setLevel(3);sel=c;paint();panel()})}
 document.getElementById('tarm').onchange=onsetTable;

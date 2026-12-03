@@ -31,6 +31,7 @@ svg#map{width:100%;height:100%}
 .zone{stroke:#b4b3ad;stroke-width:.6px;vector-effect:non-scaling-stroke;cursor:pointer}
 .l3 .zone{stroke-width:.3px}
 .zone:hover{stroke:#111;stroke-width:1.4px}
+.zone.off{opacity:.12;pointer-events:none}
 .zone.sel{stroke:#111;stroke-width:2.2px}
 .zone.doc{stroke:#6250d6;stroke-width:1.8px}
 #legend{position:absolute;left:14px;bottom:14px;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;min-width:210px}
@@ -68,6 +69,13 @@ th:first-child,td:first-child{text-align:left}
       <option value="2">Admin 2 – zones (91)</option>
       <option value="3">Admin 3 – woredas (1,082)</option>
     </select></label>
+  <label>Experiment arm
+    <select id="arm">
+      <option value="all">All woredas</option>
+      <option value="Control">Control</option>
+      <option value="Treatment 1">Treatment 1</option>
+      <option value="Treatment 2">Treatment 2</option>
+    </select><span class="hint" id="arminfo"></span></label>
   <label>Layer
     <select id="layer">
       <option value="usage_pc">FarmerChat queries per 1,000 people</option>
@@ -118,12 +126,13 @@ th:first-child,td:first-child{text-align:left}
 <script>
 const DATA=/*DATA*/null;
 const GEO=/*GEO*/null;
+const ARMS=/*ARMS*/null;
 const DATA3=/*DATA3*/null, GEO3=/*GEO3*/null;
 const months=DATA.months, byCode2={}; DATA.zones.forEach(z=>byCode2[z.pcode]=z);
 // Admin 3: each woreda has its own satellite series. FarmerChat usage only exists per admin-2 zone, so a woreda
 // carries its parent zone's usage fields (queries, topics, usage group) and is flagged `inherited`.
 const Z3=DATA3.zones.map(w=>{const p=byCode2[w.parent];return Object.assign({},p,{pcode:w.pcode,name:w.name,region:w.region,pop:w.pop,upop:p.pop,area:w.area,
-  ndvi:w.ndvi,ndvi_anom:w.ndvi_anom,rain:w.rain,rain_anom:w.rain_anom,pheno:w.pheno,inherited:true,parentName:p.name})});
+  ndvi:w.ndvi,ndvi_anom:w.ndvi_anom,rain:w.rain,rain_anom:w.rain_anom,pheno:w.pheno,inherited:true,parentName:p.name,arm:(ARMS[w.pcode]||{}).arm||null,armDetail:(ARMS[w.pcode]||{}).detail||null})});
 const byCode3={}; Z3.forEach(z=>byCode3[z.pcode]=z);
 GEO.features.forEach(f=>f.properties.code=f.properties.adm2_pcode);GEO3.features.forEach(f=>f.properties.code=f.properties.adm3_pcode);
 let level=2, Z=DATA.zones, byCode=byCode2, FE={};
@@ -174,6 +183,7 @@ function buildLevel(n,G){const grp=document.createElementNS(NS,'g');svg.appendCh
 buildLevel(2,GEO);
 function setLevel(n){
   if(!LV[n]){prep(GEO3);buildLevel(3,GEO3)}
+  if(n===2){armSel='all';document.getElementById('arm').value='all'}
   level=n;Z=LV[n].Z;byCode=LV[n].byCode;FE=LV[n].FE;sel=null;
   svg.classList.toggle('l3',n===3);
   Object.keys(LV).forEach(k=>LV[k].g.style.display=(+k===n)?'':'none');
@@ -198,7 +208,15 @@ function scaleFor(key){
   if(diff){const m=L.dom[1]-L.dom[0];const d=[-m/2,m/2];return{f:v=>DIV((v-d[0])/(d[1]-d[0])),dom:d,div:true,delta:true}}
   return{f:v=>{const u=Math.max(0,Math.min(1,(v-L.dom[0])/(L.dom[1]-L.dom[0])));return L.seq(L.sqrt?Math.sqrt(u):u)},dom:L.dom};
 }
-function paint(){
+// Experiment-arm filter: only the 68 study woredas have an arm, so choosing one works at admin 3 and dims the rest.
+let armSel='all';
+function applyArm(){
+  Z.forEach(z=>{const f=FE[z.pcode];if(f)f._el.classList.toggle('off',armSel!=='all'&&z.arm!==armSel)});
+  const n=Z.filter(z=>armSel==='all'||z.arm===armSel).length;
+  document.getElementById('arminfo').textContent=armSel==='all'?'':n+' woredas in '+armSel;
+}
+function paint(){paint0();applyArm()}
+function paint0(){
   document.getElementById('mlabel').textContent=fmtM(months[cur]);
   const outline=document.getElementById('doc').checked;
   Z.forEach(z=>{const f=FE[z.pcode];if(f)f._el.classList.toggle('doc',outline&&z.documented)});
@@ -223,7 +241,7 @@ function paint(){
 }
 function tip(e,code){const z=byCode[code],t=document.getElementById('tip');if(!z)return;const f=FE[code];
   const v=f._v;t.style.display='block';t.style.left=(e.clientX+12)+'px';t.style.top=(e.clientY+12)+'px';
-  t.innerHTML=`<b>${z.name}</b> · ${z.inherited?z.parentName+' zone · ':''}${z.region}<br>${LAYERS[layerKey].label}: ${v==null?'no data':LAYERS[layerKey].fmt(v)}<br>FarmerChat queries this month${z.inherited?' (parent zone)':''}: ${z.q[cur]}${z.documented?'<br>Region named in Digital Green documents':''}`}
+  t.innerHTML=`<b>${z.name}</b> · ${z.inherited?z.parentName+' zone · ':''}${z.region}<br>${LAYERS[layerKey].label}: ${v==null?'no data':LAYERS[layerKey].fmt(v)}${z.arm?'<br>Experiment arm: '+z.arm:''}<br>FarmerChat queries this month${z.inherited?' (parent zone)':''}: ${z.q[cur]}${z.documented?'<br>Region named in Digital Green documents':''}`}
 // ---- side panel ----
 function spark(vals,color,kind,fmt){
   const W=348,H=84,pl=4,pr=4,pt=6,pb=16,n=vals.length;
@@ -260,7 +278,7 @@ function panel(){
   const z=byCode[sel];if(!z)return;const side=document.getElementById('side');
   const ph=z.pheno||{};const rows=['2024','2025','2026'].map(y=>{const p=ph[y];const f=(v,d)=>v==null?'–':v.toFixed(d);
     return`<tr><td>${y}</td><td>${p?f(p.greenup_doy,0):'–'}</td><td>${p?f(p.peak_ndvi,2):'–'}</td><td>${p?f(p.season_len,0):'–'}</td></tr>`}).join('');
-  side.innerHTML=`<h2>${z.name}</h2><div class="meta">${z.inherited?z.parentName+' zone · ':''}${z.region} · ${z.pop.toLocaleString()} people · ${z.area.toLocaleString()} km²${z.documented?' · region named in Digital Green documents':''}${z.urban?' · urban, excluded from tests':''}${!z.analysed&&!z.urban?' · fewer than 30 queries, excluded from tests':''}${z.inherited&&z.area<25?' · smaller than a 1 km satellite cell: values are those of the surrounding cell':''}</div>
+  side.innerHTML=`<h2>${z.name}</h2><div class="meta">${z.inherited?z.parentName+' zone · ':''}${z.region} · ${z.pop.toLocaleString()} people · ${z.area.toLocaleString()} km²${z.armDetail?' · '+z.armDetail:''}${z.documented?' · region named in Digital Green documents':''}${z.urban?' · urban, excluded from tests':''}${!z.analysed&&!z.urban?' · fewer than 30 queries, excluded from tests':''}${z.inherited&&z.area<25?' · smaller than a 1 km satellite cell: values are those of the surrounding cell':''}</div>
   <div class="kpis"><div class="kpi"><b>${z.queries_total}</b><span>FarmerChat queries, Oct 25 – May 26${z.inherited?' (parent zone)':''}</span></div>
   <div class="kpi"><b>${TIERNAME[z.tier]?z.tier:'–'}</b><span>usage group${z.inherited?' (parent zone)':''}</span></div><div class="kpi"><b>${z.wp_share==null?'–':Math.round(z.wp_share*100)+'%'}</b><span>about weather or planting</span></div></div>
   <div class="chart"><h3>Queries per month${z.inherited?' (parent zone: '+z.parentName+')':''}</h3>${spark(z.q,'#2a78d6','bar',v=>v+' queries')}</div>
@@ -274,6 +292,7 @@ function panel(){
 const mr=document.getElementById('month');mr.max=months.length-1;mr.value=cur;
 mr.oninput=()=>{cur=+mr.value;paint()};
 document.getElementById('level').onchange=e=>setLevel(+e.target.value);
+document.getElementById('arm').onchange=e=>{armSel=e.target.value;if(armSel!=='all'&&level!==3)setLevel(3);else{sel=null;paint()}};
 document.getElementById('layer').onchange=e=>{layerKey=e.target.value;paint()};
 document.getElementById('diff').onchange=paint;document.getElementById('doc').onchange=paint;document.getElementById('adj').onchange=()=>{paint();if(sel)panel()};
 const band=document.getElementById('band');band.innerHTML=`<span style="left:${FC0/(months.length-1)*100}%;width:${(FC1-FC0)/(months.length-1)*100}%"></span>`;

@@ -16,7 +16,10 @@ header .sub{color:var(--ink2);font-size:13px}
 .controls{display:flex;gap:16px;align-items:center;padding:10px 20px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--panel)}
 .controls label{font-size:12px;color:var(--ink2);display:flex;flex-direction:column;gap:3px}
 select,input[type=checkbox]{font:inherit}
-select{padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;min-width:230px}
+select,input[type=text],#find{padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;min-width:230px}
+#find{min-width:170px;font:inherit}
+.controls label.off{opacity:.4}
+.slider.off{opacity:.35;pointer-events:none}
 .slider{flex:1;min-width:320px;display:flex;flex-direction:column;gap:2px}
 .slider .row{display:flex;align-items:center;gap:10px}
 #mlabel{font-weight:600;font-size:16px;min-width:110px}
@@ -76,19 +79,31 @@ th:first-child,td:first-child{text-align:left}
       <option value="Treatment 1">Treatment 1</option>
       <option value="Treatment 2">Treatment 2</option>
     </select><span class="hint" id="arminfo"></span></label>
+  <label>Find a zone or woreda
+    <input id="find" list="finddl" placeholder="type a name" autocomplete="off"><datalist id="finddl"></datalist></label>
   <label>Layer
     <select id="layer">
-      <option value="usage_pc">FarmerChat queries per 1,000 people</option>
-      <option value="usage_n">FarmerChat queries (count)</option>
-      <option value="wp">Share of questions about weather or planting</option>
-      <option value="shift_green">Green-up shift: days earlier or later than 2018–24 (2026 season)</option>
-      <option value="shift_len">Season length shift vs 2018–24 (2026 season)</option>
-      <option value="shift_peak">Peak greenness shift vs 2018–24 (2026 season)</option>
-      <option value="tier">FarmerChat usage group (whole period)</option>
-      <option value="ndvi">Crop greenness (NDVI, cropland only)</option>
-      <option value="ndvi_anom">Greenness vs the 2018–24 normal for the month</option>
-      <option value="rain">Rainfall (mm in month)</option>
-      <option value="rain_anom">Rainfall vs the 2018–24 normal for the month (%)</option>
+      <optgroup label="FarmerChat use">
+        <option value="usage_pc">FarmerChat queries per 1,000 people</option>
+        <option value="usage_n">FarmerChat queries (count)</option>
+        <option value="wp">Share of questions about weather or planting</option>
+        <option value="tier">FarmerChat usage group (whole period)</option>
+      </optgroup>
+      <optgroup label="Crop greenness and rainfall">
+        <option value="ndvi">Crop greenness (NDVI, cropland only)</option>
+        <option value="ndvi_anom">Greenness vs the 2018–24 normal for the month</option>
+        <option value="rain">Rainfall (mm in month)</option>
+        <option value="rain_anom">Rainfall vs the 2018–24 normal for the month (%)</option>
+      </optgroup>
+      <optgroup label="2026 season vs 2018–24">
+        <option value="shift_green">Green-up shift: days earlier or later than 2018–24 (2026 season)</option>
+        <option value="shift_len">Season length shift vs 2018–24 (2026 season)</option>
+        <option value="shift_peak">Peak greenness shift vs 2018–24 (2026 season)</option>
+      </optgroup>
+      <optgroup label="Rainy-season onset 2026 (admin 3)">
+        <option value="onset">Onset date (CHIRPS)</option>
+        <option value="onset_dev">Onset days earlier or later than normal</option>
+      </optgroup>
     </select></label>
   <label><span>Compare</span>
     <span><input type="checkbox" id="diff"> show change from previous month</span></label>
@@ -127,12 +142,13 @@ th:first-child,td:first-child{text-align:left}
 const DATA=/*DATA*/null;
 const GEO=/*GEO*/null;
 const ARMS=/*ARMS*/null;
+const ONSET=/*ONSET*/null;
 const DATA3=/*DATA3*/null, GEO3=/*GEO3*/null;
 const months=DATA.months, byCode2={}; DATA.zones.forEach(z=>byCode2[z.pcode]=z);
 // Admin 3: each woreda has its own satellite series. FarmerChat usage only exists per admin-2 zone, so a woreda
 // carries its parent zone's usage fields (queries, topics, usage group) and is flagged `inherited`.
 const Z3=DATA3.zones.map(w=>{const p=byCode2[w.parent];return Object.assign({},p,{pcode:w.pcode,name:w.name,region:w.region,pop:w.pop,upop:p.pop,area:w.area,
-  ndvi:w.ndvi,ndvi_anom:w.ndvi_anom,rain:w.rain,rain_anom:w.rain_anom,pheno:w.pheno,inherited:true,parentName:p.name,arm:(ARMS[w.pcode]||{}).arm||null,armDetail:(ARMS[w.pcode]||{}).detail||null})});
+  ndvi:w.ndvi,ndvi_anom:w.ndvi_anom,rain:w.rain,rain_anom:w.rain_anom,pheno:w.pheno,inherited:true,parentName:p.name,onset:ONSET.w[w.pcode]||null,arm:(ARMS[w.pcode]||{}).arm||null,armDetail:(ARMS[w.pcode]||{}).detail||null})});
 const byCode3={}; Z3.forEach(z=>byCode3[z.pcode]=z);
 GEO.features.forEach(f=>f.properties.code=f.properties.adm2_pcode);GEO3.features.forEach(f=>f.properties.code=f.properties.adm3_pcode);
 let level=2, Z=DATA.zones, byCode=byCode2, FE={};
@@ -147,7 +163,14 @@ const SEQ={blue:ramp(['#dce9f8','#a9cbf0','#5b9be0','#2a78d6','#154c92'].map(hex
            green:ramp(['#e0efd6','#b7dca3','#63b34f','#008300','#054d0a'].map(hex)),
            aqua:ramp(['#d9f1e7','#a4e0c8','#4cc29a','#1baf7a','#0d6a4a'].map(hex))};
 const DIV=ramp(['#c2410c','#f19a73','#ecebe7','#7fb0ea','#1d5fb8'].map(hex));
+const fdoy=d=>{const t=new Date(Date.UTC(2026,0,d));return t.getUTCDate()+' '+MN[t.getUTCMonth()]};
+const dayfmt=v=>(v>0?'+':'')+v.toFixed(0)+' days';
 const LAYERS={
+ onset:{label:'Rainy-season onset date, 2026 (CHIRPS)',seq:SEQ.aqua,static:true,w3:true,fmt:fdoy,dom:[135,235],get:z=>z.onset?z.onset.d:null,
+  note:'Date the 2026 rainy-season onset rule was met, from CHIRPS rainfall. Available for 345 woredas. The month slider does not change this layer. Grey = no onset recorded.'},
+ onset_dev:{label:'Onset vs normal (days)',div:true,static:true,w3:true,shiftlab:['earlier than normal','later than normal'],fmt:dayfmt,dom:[-40,40],
+  get:z=>z.onset&&z.onset.m!=null?z.onset.d-z.onset.m:null,
+  note:'2026 onset date minus the CHIRPS median onset date. Available where a climatological median exists (315 woredas). The month slider does not change this layer.'},
  usage_pc:{label:'Queries per 1,000 people',seq:SEQ.blue,fc:true,sqrt:true,fmt:v=>v.toFixed(2),dom:[0,.12],get:(z,i)=>z.q[i]/(z.upop||z.pop)*1000},
  usage_n:{label:'Queries',seq:SEQ.blue,fc:true,sqrt:true,fmt:v=>Math.round(v),dom:[0,40],get:(z,i)=>z.q[i]},
  wp:{label:'Weather or planting share',seq:SEQ.blue,fc:true,fmt:v=>(v*100).toFixed(0)+'%',dom:[0,.5],get:(z,i)=>z.q[i]>=5?z.wp[i]/z.q[i]:null},
@@ -192,6 +215,7 @@ function setLevel(n){
   const w=n===2?'zone':'woreda';
   document.getElementById('side').innerHTML='<h2>Click a '+w+'</h2><div class="hint">Pick any '+w+' on the map to see its '+(n===2?'queries, ':'')+'greenness and rainfall over time.'+(n===3?' FarmerChat usage is only recorded per admin-2 zone, so usage layers and usage charts show the woreda\'s parent zone.':'')+'</div>';
   document.getElementById('tip').style.display='none';
+  fillFind();document.getElementById('find').value='';
   paint();
 }
 FE=LV[2].FE;
@@ -215,7 +239,7 @@ function applyArm(){
   const n=Z.filter(z=>armSel==='all'||z.arm===armSel).length;
   document.getElementById('arminfo').textContent=armSel==='all'?'':n+' woredas in '+armSel;
 }
-function paint(){paint0();applyArm()}
+function paint(){paint0();applyArm();syncControls()}
 function paint0(){
   document.getElementById('mlabel').textContent=fmtM(months[cur]);
   const outline=document.getElementById('doc').checked;
@@ -228,7 +252,7 @@ function paint0(){
   }
   const L=LAYERS[layerKey],S=scaleFor(layerKey),noFC=L.fc&&(cur<FC0||cur>FC1);
   const nd=document.getElementById('nodata');
-  nd.style.display=(noFC||L.static)?'block':'none';nd.textContent=L.static?'Whole 2026 main season (planting to peak, about Mar–Oct) compared with the zone\'s own 2018–24 average. The month slider does not change this layer. Grey = no clear single season or too little data.':'No FarmerChat records for '+fmtM(months[cur])+'. The dataset covers Oct 2025 to May 2026.';
+  nd.style.display=(noFC||L.static)?'block':'none';nd.textContent=(L.w3&&level===2)?'This layer exists per woreda only. Switch Zone level to Admin 3 to see it.':L.note?L.note:L.static?'Whole 2026 main season (planting to peak, about Mar–Oct) compared with the zone\'s own 2018–24 average. The month slider does not change this layer. Grey = no clear single season or too little data.':'No FarmerChat records for '+fmtM(months[cur])+'. The dataset covers Oct 2025 to May 2026.';
   Z.forEach(z=>{const f=FE[z.pcode];if(!f)return;
     const v=noFC?null:value(z,layerKey,cur);
     f._el.setAttribute('fill',v==null?'#e9e8e4':S.f(v));f._el.classList.toggle('sel',z.pcode===sel);f._v=v});
@@ -274,6 +298,9 @@ function mixChart(z){
   const leg=S.map(([nm,c])=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><i style="width:14px;height:3px;background:${c};display:inline-block"></i>${nm}</span>`).join('');
   return `<div class="hint" style="margin:2px 0">${leg}</div>${s}</svg><div class="hint">Share of the month's questions that mention each topic (a question can mention more than one). Months with fewer than 5 questions are left out.</div>`;
 }
+function onsetBlock(z){const o=z.onset;if(!o&&level===3)return'<div class="chart"><h3>Rainy-season onset 2026</h3><div class="hint">No onset recorded for this woreda.</div></div>';if(!o)return'';
+  const st=o.p10==null||o.p90==null?'no climatological range available':o.d<o.p10?'earlier than the usual range':o.d>o.p90?'later than the usual range':'within the usual range';
+  return`<div class="chart"><h3>Rainy-season onset 2026 (CHIRPS)</h3><table><tr><th>2026 onset</th><th>Normal (median)</th><th>Usual range (p10–p90)</th></tr><tr><td><b>${fdoy(o.d)}</b></td><td>${o.m==null?'–':fdoy(o.m)}</td><td>${o.p10==null?'–':fdoy(o.p10)+' – '+fdoy(o.p90)}</td></tr></table><div class="hint" style="margin-top:6px">${o.m==null||o.d===o.m?(o.m==null?'':'On the median · '):Math.abs(o.d-o.m)+(Math.abs(o.d-o.m)===1?' day ':' days ')+(o.d>o.m?'later':'earlier')+' than the median · '}${st}. Source: onset.csv.xlsx, sync ${ONSET.sync}.</div></div>`}
 function panel(){
   const z=byCode[sel];if(!z)return;const side=document.getElementById('side');
   const ph=z.pheno||{};const rows=['2024','2025','2026'].map(y=>{const p=ph[y];const f=(v,d)=>v==null?'–':v.toFixed(d);
@@ -285,15 +312,28 @@ function panel(){
   <div class="chart"><h3>What farmers asked about, by month${z.inherited?' (parent zone)':''}</h3>${mixChart(z)}</div>
   <div class="chart"><h3>Greenness vs normal (NDVI)</h3>${spark(z.ndvi_anom,'#008300','anom',v=>(v>0?'+':'')+v.toFixed(3))}</div>
   <div class="chart"><h3>Rainfall vs normal (%)</h3>${spark(z.rain_anom,'#1baf7a','anom',v=>(v>0?'+':'')+Math.round(v)+'%')}</div>
+  ${onsetBlock(z)}
   <div class="chart"><h3>Main season (Meher) markers</h3><table><tr><th></th><th>Green-up day of year</th><th>Peak NDVI</th><th>Length (days)</th></tr>${rows}${shiftRow(ph)}</table>
   <div class="hint" style="margin-top:6px">Shaded band in charts = months with FarmerChat records. Dashed line = month on the slider.</div></div>`;
 }
 // ---- controls ----
+function fillFind(){document.getElementById('finddl').innerHTML=Z.map(z=>'<option value="'+z.name.replace(/"/g,'&quot;')+'">'+(z.inherited?z.parentName+' zone':z.region)+'</option>').join('')}
+document.getElementById('find').onchange=e=>{const q=e.target.value.trim().toLowerCase();if(!q)return;
+  const z=Z.find(x=>x.name.toLowerCase()===q)||Z.find(x=>x.name.toLowerCase().startsWith(q));
+  if(!z){e.target.value='';return}
+  e.target.value=z.name;sel=z.pcode;paint();panel()};
+// Grey out controls that do nothing for the chosen layer, so every control that looks live is live.
+function syncControls(){
+  const L=LAYERS[layerKey],fixed=!!L.static||layerKey==='tier';
+  document.querySelector('.slider').classList.toggle('off',fixed);
+  const set=(id,on)=>{const e=document.getElementById(id);e.disabled=!on;e.closest('label').classList.toggle('off',!on)};
+  set('diff',!(fixed||L.div||layerKey==='wp'));set('adj',layerKey.startsWith('shift_'));
+}
 const mr=document.getElementById('month');mr.max=months.length-1;mr.value=cur;
 mr.oninput=()=>{cur=+mr.value;paint()};
 document.getElementById('level').onchange=e=>setLevel(+e.target.value);
 document.getElementById('arm').onchange=e=>{armSel=e.target.value;if(armSel!=='all'&&level!==3)setLevel(3);else{sel=null;paint()}};
-document.getElementById('layer').onchange=e=>{layerKey=e.target.value;paint()};
+document.getElementById('layer').onchange=e=>{layerKey=e.target.value;if(LAYERS[layerKey].w3&&level!==3)setLevel(3);else paint()};
 document.getElementById('diff').onchange=paint;document.getElementById('doc').onchange=paint;document.getElementById('adj').onchange=()=>{paint();if(sel)panel()};
 const band=document.getElementById('band');band.innerHTML=`<span style="left:${FC0/(months.length-1)*100}%;width:${(FC1-FC0)/(months.length-1)*100}%"></span>`;
 let timer=null;document.getElementById('play').onclick=function(){if(timer){clearInterval(timer);timer=null;this.textContent='▶ Play';return}

@@ -76,7 +76,8 @@ th:first-child,td:first-child{text-align:left}
     </select></label>
   <label>Experiment arm
     <select id="arm">
-      <option value="all">All woredas</option>
+      <option value="all">All woredas (no filter)</option>
+      <option value="study">All three arms (study woredas only)</option>
       <option value="Control">Control</option>
       <option value="Treatment 1">Treatment 1</option>
       <option value="Treatment 2">Treatment 2</option>
@@ -244,9 +245,9 @@ function scaleFor(key){
 // Experiment-arm filter: only the 68 study woredas have an arm, so choosing one works at admin 3 and dims the rest.
 let armSel='all';
 function applyArm(){
-  Z.forEach(z=>{const f=FE[z.pcode];if(f)f._el.classList.toggle('off',armSel!=='all'&&z.arm!==armSel)});
-  const n=Z.filter(z=>armSel==='all'||z.arm===armSel).length;
-  document.getElementById('arminfo').textContent=armSel==='all'?'':n+' woredas in '+armSel;
+  Z.forEach(z=>{const f=FE[z.pcode];if(f)f._el.classList.toggle('off',armSel!=='all'&&(armSel==='study'?!z.arm:z.arm!==armSel))});
+  const n=Z.filter(z=>armSel==='all'||(armSel==='study'?z.arm:z.arm===armSel)).length;
+  document.getElementById('arminfo').textContent=armSel==='all'?'':armSel==='study'?n+' study woredas (Control + Treatment 1 + Treatment 2)':n+' woredas in '+armSel;
 }
 function paint(){paint0();applyArm();syncControls()}
 function paint0(){

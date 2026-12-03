@@ -178,7 +178,7 @@ const dayfmt=v=>(v>0?'+':'')+v.toFixed(0)+' days';
 const LAYERS={
  onset:{label:'Rainy-season onset date, 2026 (CHIRPS)',seq:SEQ.aqua,static:true,w3:true,fmt:fdoy,dom:[135,235],get:z=>z.onset?z.onset.d:null,
   note:'Date the 2026 rainy-season onset rule was met, from CHIRPS rainfall. Available for 345 woredas. The month slider does not change this layer. Grey = no onset recorded.'},
- onset_dev:{label:'Onset vs normal (days)',div:true,static:true,w3:true,shiftlab:['earlier than normal','later than normal'],fmt:dayfmt,dom:[-40,40],
+ onset_dev:{label:'Onset vs normal (days)',div:true,static:true,w3:true,shiftlab:['earlier','later'],fmt:dayfmt,dom:[-40,40],
   get:z=>z.onset&&z.onset.m!=null?z.onset.d-z.onset.m:null,
   note:'2026 onset date minus the CHIRPS median onset date. Available where a climatological median exists (315 woredas). The month slider does not change this layer.'},
  usage_pc:{label:'Queries per 1,000 people',seq:SEQ.blue,fc:true,sqrt:true,fmt:v=>v.toFixed(2),dom:[0,.12],get:(z,i)=>z.q[i]/(z.upop||z.pop)*1000},

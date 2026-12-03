@@ -11,7 +11,7 @@ out = {}
 for r in rows:
     m = re.match(r"(Control|Treatment [12])\b", str(r[2] or ""))
     assert m, f"unrecognised status for {r[0]} {r[1]}: {r[2]!r}"
-    out[r[0]] = {"arm": m.group(1), "detail": r[2]}
+    out[r[0]] = {"arm": m.group(1), "detail": r[2], "note": r[11]}  # note = suggested action / status from the sheet
 tool = {z["pcode"] for z in json.load(open(f"{ROOT}/data/tool_data3.json"))["zones"]}
 assert set(out) <= tool, sorted(set(out) - tool)
 json.dump(out, open(f"{ROOT}/data/arms.json", "w"), separators=(",", ":"))

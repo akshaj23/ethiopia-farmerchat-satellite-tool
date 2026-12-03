@@ -23,6 +23,8 @@ select,input[type=text],#find{padding:5px 8px;border:1px solid var(--line);borde
 .slider{flex:1;min-width:320px;display:flex;flex-direction:column;gap:2px}
 .slider .row{display:flex;align-items:center;gap:10px}
 #mlabel{font-weight:600;font-size:16px;min-width:110px}
+#otable th{cursor:pointer;white-space:nowrap}#otable th.sorted::after{content:attr(data-dir)}#otable tbody tr{cursor:pointer}#otable tbody tr:hover{background:#f4f3ef}
+#otable td{vertical-align:top}#otable td.l,#otable th.l{text-align:left}.late{color:#b4410c;font-weight:600}.early{color:#1d5fb8;font-weight:600}
 input[type=range]{flex:1;accent-color:var(--blue)}
 #play{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 10px;cursor:pointer}
 .band{position:relative;height:8px;background:var(--none);border-radius:4px;margin:0 2px}
@@ -64,7 +66,7 @@ th:first-child,td:first-child{text-align:left}
 <header>
   <h1>Ethiopia: FarmerChat use and satellite signals</h1>
   <span class="sub" id="sub"><span id="subz">91 admin-2 zones</span> · FarmerChat Oct 2025 – May 2026 · MODIS NDVI and CHIRPS rainfall 2018 – Oct 2026</span>
-  <div class="tabs"><button id="t1" class="on">Map</button><button id="t2">Results</button></div>
+  <div class="tabs"><button id="t1" class="on">Map</button><button id="t3">Study woredas</button><button id="t2">Results</button></div>
 </header>
 <div class="controls" id="ctl">
   <label>Zone level
@@ -121,6 +123,13 @@ th:first-child,td:first-child{text-align:left}
   <div id="mapwrap"><svg id="map"></svg><div id="nodata"></div><div id="legend"></div></div>
   <aside id="side"><h2>Click a zone</h2><div class="hint">Pick any zone on the map to see its queries, greenness and rainfall over time.</div></aside>
 </main>
+<div id="onsettab" style="display:none;padding:16px 20px">
+  <h2 style="margin:0 0 4px">Study woredas ranked by how late the 2026 rains started</h2>
+  <div class="note" style="margin-bottom:10px">The 68 woredas in the onset registry, latest onset first. <b>Days vs median</b> is the 2026 CHIRPS onset date minus the CHIRPS median onset date, so a positive number means the rains started later than normal. <b>Status</b> compares the onset with the usual range (10th to 90th percentile of past years). Click a column heading to re-sort, or a row to open that woreda on the map. Woredas with no onset or no normal are listed last.</div>
+  <label style="font-size:12px;color:var(--ink2)">Experiment arm <select id="tarm"><option value="all">All arms</option><option>Control</option><option>Treatment 1</option><option>Treatment 2</option></select></label>
+  <span class="hint" id="tcount" style="margin-left:10px"></span>
+  <table id="otable" style="margin-top:10px"></table>
+</div>
 <div id="results">
   <h2>Did high-use zones change more in 2026?</h2>
   <div class="note">Each dot is a zone with at least 30 FarmerChat queries (Addis Ababa, Dire Dawa and Finfine excluded as urban). The vertical axis is how far the 2026 main-season value is from the zone's own 2018–24 average, after removing what that year's rainfall would explain. 2024 is shown as a comparison: FarmerChat did not exist then, so a link in 2024 that is as strong as the 2026 link would point to ordinary differences between zones and not to the service. (2025 could not be used: the public MODIS catalogue has no scenes for August to October 2025.)</div>
@@ -379,8 +388,32 @@ document.getElementById('caveats').innerHTML=`<ul style="margin:0;padding-left:1
 <li>Main-season (Meher) markers come from the 16-day NDVI curve: green-up is when greenness reaches halfway between its early-season low and its peak. Zones without a clear single season are left blank.</li>
 <li>If the 2026 link is no stronger than the 2019–24 yardstick and the 2024 comparison, there is no evidence yet of an effect of FarmerChat.</li><li>The satellite series uses both MODIS Terra and Aqua. No scenes exist in the public catalogue for August to October 2025, so 2025 season markers are blank.</li><li>Usage groups come from who used the chat app. They are not an official list of Digital Green programme districts.</li></ul>`;
 // tabs
-function tab(n){document.getElementById('t1').classList.toggle('on',n===1);document.getElementById('t2').classList.toggle('on',n===2);
-  document.getElementById('mainv').style.display=n===1?'grid':'none';document.getElementById('ctl').style.display=n===1?'flex':'none';document.getElementById('results').style.display=n===2?'block':'none';if(n===2)results()}
+function tab(n){[1,2,3].forEach(k=>document.getElementById('t'+k).classList.toggle('on',k===n));
+  document.getElementById('mainv').style.display=n===1?'grid':'none';document.getElementById('ctl').style.display=n===1?'flex':'none';document.getElementById('results').style.display=n===2?'block':'none';
+  document.getElementById('onsettab').style.display=n===3?'block':'none';if(n===2)results();if(n===3)onsetTable()}
+// ---- study-woreda onset table ----
+let osort={k:'dev',dir:-1};
+function onsetRows(){
+  const rows=Object.keys(ARMS).map(c=>{const z=byCode3[c],o=ONSET.w[c]||null;if(!z)return null;
+    const dev=o&&o.m!=null?o.d-o.m:null;
+    const st=!o?'no onset recorded':o.p10==null||o.p90==null?'no usual range':o.d<o.p10?'earlier than usual range':o.d>o.p90?'later than usual range':'within usual range';
+    return{c,name:z.name,zone:z.parentName,arm:ARMS[c].arm,note:ARMS[c].note||'',d:o?o.d:null,m:o?o.m:null,p10:o?o.p10:null,p90:o?o.p90:null,dev,st}}).filter(Boolean);
+  rows.slice().sort((a,b)=>(b.dev??-1e9)-(a.dev??-1e9)).forEach((r,i)=>r.rank=r.dev==null?null:i+1);
+  return rows}
+function onsetTable(){
+  const arm=document.getElementById('tarm').value,k=osort.k,dir=osort.dir;
+  const rows=onsetRows().filter(r=>arm==='all'||r.arm===arm);
+  const val=r=>k==='name'?r.name.toLowerCase():k==='arm'?r.arm:k==='d'?r.d:r.dev;
+  rows.sort((a,b)=>{const x=val(a),y=val(b);if(x==null&&y==null)return a.name.localeCompare(b.name);if(x==null)return 1;if(y==null)return -1;return(x<y?-1:x>y?1:0)*dir});
+  document.getElementById('tcount').textContent=rows.length+' woredas'+(arm==='all'?'':' in '+arm);
+  const th=(key,label,cls)=>`<th data-k="${key}" class="${cls||''}${k===key?' sorted':''}" ${k===key?`data-dir="${dir<0?' ▼':' ▲'}"`:''}>${label}</th>`;
+  const f=v=>v==null?'–':fdoy(v);
+  document.getElementById('otable').innerHTML='<thead><tr><th>Rank</th>'+th('name','Woreda','l')+'<th class="l">Zone</th>'+th('arm','Arm','l')+th('d','2026 onset')+'<th>Normal (median)</th><th>Usual range</th>'+th('dev','Days vs median')+'<th class="l">Status</th><th class="l">Note from registry</th></tr></thead><tbody>'+
+   rows.map(r=>`<tr data-c="${r.c}"><td>${r.rank??'–'}</td><td class="l"><b>${r.name}</b></td><td class="l">${r.zone}</td><td class="l">${r.arm}</td><td>${f(r.d)}</td><td>${f(r.m)}</td><td>${r.p10==null?'–':fdoy(r.p10)+' – '+fdoy(r.p90)}</td><td class="${r.dev>0?'late':r.dev<0?'early':''}">${r.dev==null?'–':(r.dev>0?'+':'')+r.dev}</td><td class="l">${r.st}</td><td class="l">${(r.note||'').replace(/</g,'&lt;')}</td></tr>`).join('')+'</tbody>';
+  document.querySelectorAll('#otable th[data-k]').forEach(h=>h.onclick=()=>{const kk=h.dataset.k;osort=osort.k===kk?{k:kk,dir:-osort.dir}:{k:kk,dir:kk==='name'||kk==='arm'?1:-1};onsetTable()});
+  document.querySelectorAll('#otable tbody tr').forEach(tr=>tr.onclick=()=>{const c=tr.dataset.c;tab(1);layerKey='onset_dev';document.getElementById('layer').value=layerKey;setLevel(3);sel=c;paint();panel()})}
+document.getElementById('tarm').onchange=onsetTable;
+document.getElementById('t3').onclick=()=>tab(3);
 document.getElementById('t1').onclick=()=>tab(1);document.getElementById('t2').onclick=()=>tab(2);
 (function(){const h=new URLSearchParams(location.hash.slice(1));
   if(h.get('layer')&&LAYERS[h.get('layer')]){layerKey=h.get('layer');document.getElementById('layer').value=layerKey}
@@ -389,5 +422,6 @@ document.getElementById('t1').onclick=()=>tab(1);document.getElementById('t2').o
   if(h.get('level')==='3')setLevel(3);
   if(h.get('sel')&&byCode[h.get('sel')])sel=h.get('sel');
   paint();if(sel)panel();
+  if(h.get('tab')==='onset')tab(3);
   if(h.get('tab')==='results'){if(h.get('metric'))document.getElementById('rmetric').value=h.get('metric');tab(2)}})();
 </script></body></html>

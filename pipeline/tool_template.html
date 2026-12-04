@@ -17,7 +17,7 @@ header .sub{color:var(--ink2);font-size:13px}
 .controls label{font-size:12px;color:var(--ink2);display:flex;flex-direction:column;gap:3px}
 select,input[type=checkbox]{font:inherit}
 select,input[type=text],#find{padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;min-width:230px}
-#find{min-width:170px;font:inherit}
+#find{min-width:230px;max-width:300px;font:inherit}
 .controls label.off{opacity:.4}
 .slider.off{opacity:.35;pointer-events:none}
 .slider{flex:1;min-width:320px;display:flex;flex-direction:column;gap:2px}
@@ -83,7 +83,7 @@ th:first-child,td:first-child{text-align:left}
       <option value="Treatment 2">Treatment 2</option>
     </select><span class="hint" id="arminfo"></span></label>
   <label>Find a zone or woreda
-    <input id="find" list="finddl" placeholder="type a name" autocomplete="off"><datalist id="finddl"></datalist></label>
+    <select id="find"><option value="">Show all</option></select><span class="hint" id="findinfo"></span></label>
   <label>Layer
     <select id="layer">
       <optgroup label="FarmerChat use">
@@ -217,6 +217,7 @@ function buildLevel(n,G){const grp=document.createElementNS(NS,'g');svg.appendCh
 buildLevel(2,GEO);
 function setLevel(n){
   if(!LV[n]){prep(GEO3);buildLevel(3,GEO3)}
+  focus=null;
   if(n===2){armSel='all';document.getElementById('arm').value='all'}
   level=n;Z=LV[n].Z;byCode=LV[n].byCode;FE=LV[n].FE;sel=null;
   svg.classList.toggle('l3',n===3);
@@ -244,13 +245,15 @@ function scaleFor(key){
   return{f:v=>{const u=Math.max(0,Math.min(1,(v-L.dom[0])/(L.dom[1]-L.dom[0])));return L.seq(L.sqrt?Math.sqrt(u):u)},dom:L.dom};
 }
 // Experiment-arm filter: only the 68 study woredas have an arm, so choosing one works at admin 3 and dims the rest.
-let armSel='all';
+let armSel='all', focus=null;  // focus = a single woreda/zone picked with Find: only it is drawn
 function applyArm(){
-  Z.forEach(z=>{const f=FE[z.pcode];if(f)f._el.classList.toggle('off',armSel!=='all'&&(armSel==='study'?!z.arm:z.arm!==armSel))});
+  Z.forEach(z=>{const f=FE[z.pcode];if(f)f._el.classList.toggle('off',focus?z.pcode!==focus:armSel!=='all'&&(armSel==='study'?!z.arm:z.arm!==armSel))});
   // zoom to the woredas that remain; back to the whole country when unfiltered
-  if(armSel==='all')svg.setAttribute('viewBox',VB0);else{let a=1e9,b=-1e9,c=1e9,d=-1e9;
+  if(armSel==='all'&&!focus)svg.setAttribute('viewBox',VB0);else{let a=1e9,b=-1e9,c=1e9,d=-1e9;
     Z.forEach(z=>{const f=FE[z.pcode];if(!f||f._el.classList.contains('off'))return;f._p.forEach(poly=>poly[0].forEach(pt=>{const[x,y]=proj(pt);a=Math.min(a,x);b=Math.max(b,x);c=Math.min(c,y);d=Math.max(d,y)}))});
-    if(a<b)svg.setAttribute('viewBox',`${a-.15} ${c-.15} ${b-a+.3} ${d-c+.3}`)}
+    if(a<b){const pd=focus?Math.max(.15,.4*Math.max(b-a,d-c)):.15;svg.setAttribute('viewBox',`${a-pd} ${c-pd} ${b-a+2*pd} ${d-c+2*pd}`)}}
+  document.getElementById('findinfo').innerHTML=focus?'Showing only '+byCode[focus].name+' · <a href="#" id="showall">show all</a>':'';
+  const sa=document.getElementById('showall');if(sa)sa.onclick=e=>{e.preventDefault();clearFocus()};
   const n=Z.filter(z=>armSel==='all'||(armSel==='study'?z.arm:z.arm===armSel)).length;
   document.getElementById('arminfo').textContent=armSel==='all'?'':armSel==='study'?n+' study woredas (Control + Treatment 1 + Treatment 2)':n+' woredas in '+armSel;
 }
@@ -332,11 +335,16 @@ function panel(){
   <div class="hint" style="margin-top:6px">Shaded band in charts = months with FarmerChat records. Dashed line = month on the slider.</div></div>`;
 }
 // ---- controls ----
-function fillFind(){document.getElementById('finddl').innerHTML=Z.map(z=>'<option value="'+z.name.replace(/"/g,'&quot;')+'">'+(z.inherited?z.parentName+' zone':z.region)+'</option>').join('')}
-document.getElementById('find').onchange=e=>{const q=e.target.value.trim().toLowerCase();if(!q)return;
-  const z=Z.find(x=>x.name.toLowerCase()===q)||Z.find(x=>x.name.toLowerCase().startsWith(q));
-  if(!z){e.target.value='';return}
-  e.target.value=z.name;sel=z.pcode;paint();panel()};
+// Dropdown of places, grouped by parent zone (woredas) or region (zones). Only lists what the arm filter leaves visible.
+function fillFind(){
+  const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'),g={};
+  Z.filter(z=>armSel==='all'||(armSel==='study'?z.arm:z.arm===armSel)).forEach(z=>{const k=z.inherited?z.parentName+' zone':z.region;(g[k]=g[k]||[]).push(z)});
+  document.getElementById('find').innerHTML='<option value="">Show all</option>'+Object.keys(g).sort().map(k=>'<optgroup label="'+esc(k)+'">'+g[k].sort((a,b)=>a.name.localeCompare(b.name)).map(z=>'<option value="'+esc(z.pcode)+'">'+esc(z.name)+'</option>').join('')+'</optgroup>').join('');
+  document.getElementById('find').value=focus||''}
+function clearFocus(){focus=null;document.getElementById('find').value='';paint()}
+document.getElementById('find').onchange=e=>{const c=e.target.value;if(!c){if(focus)clearFocus();return}
+  if(!byCode[c])return;focus=c;sel=c;paint();panel()};
+fillFind();
 // Grey out controls that do nothing for the chosen layer, so every control that looks live is live.
 function syncControls(){
   const L=LAYERS[layerKey],fixed=!!L.static||layerKey==='tier';
@@ -347,7 +355,7 @@ function syncControls(){
 const mr=document.getElementById('month');mr.max=months.length-1;mr.value=cur;
 mr.oninput=()=>{cur=+mr.value;paint()};
 document.getElementById('level').onchange=e=>setLevel(+e.target.value);
-document.getElementById('arm').onchange=e=>{armSel=e.target.value;if(armSel!=='all'&&level!==3)setLevel(3);else{sel=null;paint()}};
+document.getElementById('arm').onchange=e=>{focus=null;document.getElementById('find').value='';armSel=e.target.value;fillFind();if(armSel!=='all'&&level!==3)setLevel(3);else{sel=null;paint()}};
 document.getElementById('layer').onchange=e=>{layerKey=e.target.value;if(LAYERS[layerKey].w3&&level!==3)setLevel(3);else paint()};
 document.getElementById('diff').onchange=paint;document.getElementById('doc').onchange=paint;document.getElementById('adj').onchange=()=>{paint();if(sel)panel()};
 const band=document.getElementById('band');band.innerHTML=`<span style="left:${FC0/(months.length-1)*100}%;width:${(FC1-FC0)/(months.length-1)*100}%"></span>`;

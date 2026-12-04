@@ -196,7 +196,7 @@ for dflag in [True, False]:
 docs = pd.DataFrame(doc_rows); print("\ndocumented vs other regions\n", docs.round(3).to_string())
 
 # ---------- tool data ----------
-months = [f"{y}-{m:02d}" for y in (2025, 2026) for m in range(1, 13) if (y, m) <= (2026, 10)]
+months = [f"{y}-{m:02d}" for y in (2024, 2025, 2026) for m in range(1, 13) if (y, m) <= (2026, 10)]
 zones = []
 nd_i = ndm.set_index(["adm2_pcode", "month"]); rn_i = rain.set_index(["adm2_pcode", "month"]); us_i = use.set_index(["adm2_pcode", "month"])
 def val(df, key, col):

@@ -30,8 +30,7 @@ for p in sorted(set(est.index) | set(soil.index)):
     if p in soil.index:
         s = soil.loc[p]
         r.update(clay=clean(s["clay_pct_0_20"], 1), sand=clean(s["sand_pct_0_20"], 1), ph=clean(s["ph_0_20"], 2),
-                 soc=clean(s["soc_g_kg_0_20"], 1), n=clean(s["n_g_kg_0_20"], 2),
-                 sm=[clean(s[f"sm1_2026_{m}"], 3) for m in months], smb=[clean(s[f"sm1_base_{m}"], 3) for m in months])
+                 soc=clean(s["soc_g_kg_0_20"], 1), n=clean(s["n_g_kg_0_20"], 2))
     w[p] = {k: (None if isinstance(v, float) and np.isnan(v) else v) for k, v in r.items()}
 meta = {"rule": "from 15 May, the first day that starts at least 20 mm of rain over 3 days, with no 7-day dry spell (days under 1 mm) in the next 21 days",
         "v3": "CHIRPS v3.0 daily (sat), read from data.chc.ucsb.edu", "ee": "CHIRPS v2 daily, Google Earth Engine (UCSB-CHG/CHIRPS/DAILY)",

@@ -9,6 +9,7 @@ arms = json.load(open(f"{ROOT}/data/arms.json"))  # from 13_arms.py
 onset = json.load(open(f"{ROOT}/data/onset.json"))  # from 14_onset.py
 compare = json.load(open(f"{ROOT}/data/compare.json"))  # from 18_compare_data.py
 crop = json.load(open(f"{ROOT}/data/crop_tool.json"))  # from 21_crop_tool_data.py
+soilm = json.load(open(f"{ROOT}/data/soilm_tool.json"))  # from 23_ee_soil_moisture.py
 assert data3["months"] == data["months"]
 def rnd(c):
     return [round(c[0], 3), round(c[1], 3)] if isinstance(c[0], (int, float)) else [rnd(x) for x in c]
@@ -27,6 +28,7 @@ for f in geo3["features"]:
     f["properties"] = {"adm3_pcode": f["properties"]["adm3_pcode"]}
 html = open(f"{ROOT}/pipeline/tool_template.html").read()
 html = html.replace("/*DATA*/null", json.dumps(data, separators=(",", ":")))
+html = html.replace("/*SOILM*/null", json.dumps(soilm, separators=(",", ":")))
 html = html.replace("/*CROP*/null", json.dumps(crop, separators=(",", ":")))
 html = html.replace("/*COMPARE*/null", json.dumps(compare, separators=(",", ":")))
 html = html.replace("/*ONSET*/null", json.dumps(onset, separators=(",", ":")))

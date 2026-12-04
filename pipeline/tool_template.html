@@ -132,8 +132,11 @@ th:first-child,td:first-child{text-align:left}
         <option value="onset_er">Onset date: ERA5-Land (weather model)</option>
         <option value="onset_er_diff">ERA5-Land minus registry (days)</option>
       </optgroup>
-      <optgroup label="Soil, from Earth Engine (admin 3)">
-        <option value="sm_anom">Soil moisture vs normal (use slider, May–Sep 2026)</option>
+      <optgroup label="Soil moisture, every month (Earth Engine)">
+        <option value="sm_anom">Soil moisture vs 2018–23 normal (slider)</option>
+        <option value="sm_level">Soil moisture level (slider)</option>
+      </optgroup>
+      <optgroup label="Soil properties (Earth Engine, admin 3)">
         <option value="clay">Clay, 0–20 cm</option>
         <option value="ph">Soil pH, 0–20 cm</option>
         <option value="soc">Organic carbon, 0–20 cm</option>
@@ -187,15 +190,17 @@ const DATA=/*DATA*/null;
 const GEO=/*GEO*/null;
 const ARMS=/*ARMS*/null;
 const ONSET=/*ONSET*/null;
+const SOILM=/*SOILM*/null;  // monthly soil moisture (ERA5-Land) for every woreda and zone, with a 2018-2023 normal per calendar month
 const CROP=/*CROP*/null;  // crops grown (HarvestStat, zone level) and crops asked about (FarmerChat, region level)
 const COMPARE=/*COMPARE*/null;  // our onset estimates + Earth Engine soil, shown next to (never instead of) the registry onset
 const DATA3=/*DATA3*/null, GEO3=/*GEO3*/null;
 const months=DATA.months, byCode2={}; DATA.zones.forEach(z=>byCode2[z.pcode]=z);
 DATA.zones.forEach(z=>z.crop=CROP.units[CROP.w2[z.pcode]]||null);
+DATA.zones.forEach(z=>z.soilm=SOILM.adm2[z.pcode]||null);
 // Admin 3: each woreda has its own satellite series. FarmerChat usage only exists per admin-2 zone, so a woreda
 // carries its parent zone's usage fields (queries, topics, usage group) and is flagged `inherited`.
 const Z3=DATA3.zones.map(w=>{const p=byCode2[w.parent];return Object.assign({},p,{pcode:w.pcode,name:w.name,region:w.region,pop:w.pop,upop:p.pop,area:w.area,
-  ndvi:w.ndvi,ndvi_anom:w.ndvi_anom,rain:w.rain,rain_anom:w.rain_anom,pheno:w.pheno,inherited:true,parentName:p.name,onset:ONSET.w[w.pcode]||null,cmp:COMPARE.w[w.pcode]||null,crop:CROP.units[CROP.w3[w.pcode]]||null,arm:(ARMS[w.pcode]||{}).arm||null,armDetail:(ARMS[w.pcode]||{}).detail||null})});
+  ndvi:w.ndvi,ndvi_anom:w.ndvi_anom,rain:w.rain,rain_anom:w.rain_anom,pheno:w.pheno,inherited:true,parentName:p.name,onset:ONSET.w[w.pcode]||null,cmp:COMPARE.w[w.pcode]||null,crop:CROP.units[CROP.w3[w.pcode]]||null,soilm:SOILM.adm3[w.pcode]||null,arm:(ARMS[w.pcode]||{}).arm||null,armDetail:(ARMS[w.pcode]||{}).detail||null})});
 const byCode3={}; Z3.forEach(z=>byCode3[z.pcode]=z);
 GEO.features.forEach(f=>f.properties.code=f.properties.adm2_pcode);GEO3.features.forEach(f=>f.properties.code=f.properties.adm3_pcode);
 let level=2, Z=DATA.zones, byCode=byCode2, FE={};
@@ -240,8 +245,9 @@ const LAYERS={
   note:'iSDAsoil (30 m model map, Earth Engine), averaged per woreda. Available for the 343 woredas we processed.'},
  soc:{label:'Organic carbon, 0–20 cm (g/kg)',seq:SEQ.green,static:true,w3:true,fmt:v=>v.toFixed(0),dom:[8,30],get:z=>z.cmp&&z.cmp.soc!=null?z.cmp.soc:null,
   note:'iSDAsoil (30 m model map, Earth Engine), averaged per woreda. Available for the 343 woredas we processed.'},
- sm_anom:{label:'Soil moisture vs 2018–25 normal (0–7 cm)',div:true,w3:true,win:['2026-05','2026-09'],fmt:v=>(v>0?'+':'')+v.toFixed(3),dom:[-.1,.1],
-  get:(z,i)=>{const m=months[i];if(!z.cmp||!z.cmp.sm||m<'2026-05'||m>'2026-09')return null;const k=+m.slice(5)-5,a=z.cmp.sm[k],b=z.cmp.smb[k];return a==null||b==null?null:a-b}},
+ sm_anom:{label:'Soil moisture vs 2018–23 normal (0–7 cm)',div:true,fmt:v=>(v>0?'+':'')+v.toFixed(3),dom:[-.1,.1],
+  get:(z,i)=>{const s=z.soilm;if(!s)return null;const a=s.v[i],b=s.b[+months[i].slice(5)-1];return a==null||b==null?null:a-b}},
+ sm_level:{label:'Soil moisture, 0–7 cm (m³/m³)',seq:SEQ.aqua,fmt:v=>v.toFixed(2),dom:[.1,.45],get:(z,i)=>z.soilm?z.soilm.v[i]:null},
  onset:{label:'Rainy-season onset date, 2026 (CHIRPS)',seq:SEQ.aqua,static:true,w3:true,fmt:fdoy,dom:[135,235],get:z=>z.onset?z.onset.d:null,
   note:'Date the 2026 rainy-season onset rule was met, from CHIRPS rainfall. Available for 345 woredas. The month slider does not change this layer. Grey = no onset recorded.'},
  onset_dev:{label:'Onset vs normal (days)',div:true,static:true,w3:true,shiftlab:['earlier','later'],fmt:dayfmt,dom:[-40,40],
@@ -351,9 +357,9 @@ function paint0(){
     document.getElementById('legend').innerHTML='<b>Usage group, Oct 2025 – May 2026</b>'+['high','mid','low','minimal'].map(k=>`<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><i style="width:12px;height:12px;background:${TIERCOL[k]};border:1px solid #ccc;display:inline-block"></i>${TIERNAME[k]}</div>`).join('')+'<div class="hint" style="margin-top:4px">Groups use queries per 1,000 people among zones with 30+ queries. Addis Ababa, Dire Dawa and Finfine are excluded as urban.</div>'+(outline?'<div style="margin-top:4px"><i style="width:12px;height:12px;border:2px solid #6250d6;display:inline-block"></i> region named in Digital Green documents</div>':'');
     if(level===3)document.getElementById('legend').innerHTML+='<div class="hint" style="margin-top:4px">Admin 3: each woreda shows its parent zone\'s group.</div>';if(sel)panel();return;
   }
-  const L=LAYERS[layerKey],S=scaleFor(layerKey),noFC=(L.fc&&(cur<FC0||cur>FC1))||(L.win&&(months[cur]<L.win[0]||months[cur]>L.win[1]));
+  const L=LAYERS[layerKey],S=scaleFor(layerKey),noFC=L.fc&&(cur<FC0||cur>FC1);
   const nd=document.getElementById('nodata');
-  nd.style.display=(noFC||L.static)?'block':'none';nd.textContent=(L.w3&&level===2)?'This layer exists per woreda only. Switch Zone level to Admin 3 to see it.':(noFC&&L.win)?'Soil moisture was processed for May to September 2026 only. Move the slider to one of those months.':L.note?L.note:L.static?'Whole 2026 main season (planting to peak, about Mar–Oct) compared with the zone\'s own 2018–24 average. The month slider does not change this layer. Grey = no clear single season or too little data.':'No FarmerChat records for '+fmtM(months[cur])+'. The dataset covers Oct 2025 to May 2026.';
+  nd.style.display=(noFC||L.static)?'block':'none';nd.textContent=(L.w3&&level===2)?'This layer exists per woreda only. Switch Zone level to Admin 3 to see it.':L.note?L.note:L.static?'Whole 2026 main season (planting to peak, about Mar–Oct) compared with the zone\'s own 2018–24 average. The month slider does not change this layer. Grey = no clear single season or too little data.':'No FarmerChat records for '+fmtM(months[cur])+'. The dataset covers Oct 2025 to May 2026.';
   Z.forEach(z=>{const f=FE[z.pcode];if(!f)return;
     const v=noFC?null:value(z,layerKey,cur);
     f._el.setAttribute('fill',v==null?'#e9e8e4':S.f(v));f._el.classList.toggle('sel',z.pcode===sel);f._v=v});
@@ -399,6 +405,9 @@ function mixChart(z){
   const leg=S.map(([nm,c])=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><i style="width:14px;height:3px;background:${c};display:inline-block"></i>${nm}</span>`).join('');
   return `<div class="hint" style="margin:2px 0">${leg}</div>${s}</svg><div class="hint">Share of the month's questions that mention each topic (a question can mention more than one). Months with fewer than 5 questions are left out.</div>`;
 }
+function soilBlock(z){const s=z.soilm;if(!s)return'';
+  const a=months.map((m,i)=>{const v=s.v[i],b=s.b[+m.slice(5)-1];return v==null||b==null?null:v-b});
+  return`<div class="chart"><h3>Soil moisture vs 2018–23 normal (0–7 cm, m³/m³)</h3>${spark(a,'#7a5c3a','anom',v=>(v>0?'+':'')+v.toFixed(3))}<div class="hint">ERA5-Land weather-model estimate (about 11 km pixels): neighbouring areas can share a value.</div></div>`}
 function cropBlock(z){const c=z.crop;
   if(!c)return'<div class="chart"><h3>Crops grown and crops asked about</h3><div class="hint">No HarvestStat crop statistics for this place (mostly Somali region).</div></div>';
   const pc=v=>(v*100).toFixed(0)+'%',esc=t=>String(t).replace(/</g,'&lt;');
@@ -415,8 +424,7 @@ function cmpBlock(z){const c=z.cmp;
   const R=[['Our estimate (CHIRPS v3 daily)','v3'],['CHIRPS v2 (Earth Engine)','ee'],['IMERG (NASA satellite)','im'],['GSMaP gauge-calibrated','gs'],['GSMaP satellite-only','gr'],['ERA5-Land (weather model)','er']];
   const on=`<table><tr><th>Onset 2026</th><th>Date</th><th>Days vs registry</th></tr><tr><td>Registry (CHIRPS)</td><td>${o?f(o.d):'–'}</td><td>–</td></tr>${R.map(([n,k])=>`<tr><td>${n}</td><td>${f(c[k])}</td><td>${o?dd(c[k],o.d):'–'}</td></tr>`).join('')}</table>`;
   const so=c.clay==null?'':`<table style="margin-top:8px"><tr><th>Soil, 0–20 cm</th><th>Clay %</th><th>Sand %</th><th>pH</th><th>Org. C g/kg</th><th>N g/kg</th></tr><tr><td>iSDAsoil</td><td>${fx(c.clay,0)}</td><td>${fx(c.sand,0)}</td><td>${fx(c.ph,1)}</td><td>${fx(c.soc,0)}</td><td>${fx(c.n,1)}</td></tr></table>`;
-  const sm=!c.sm?'':`<table style="margin-top:8px"><tr><th>Soil moisture 0–7 cm</th>${mn.map(m=>'<th>'+m+'</th>').join('')}</tr><tr><td>2026</td>${c.sm.map(v=>'<td>'+fx(v,3)+'</td>').join('')}</tr><tr><td>2018–25 average</td>${c.smb.map(v=>'<td>'+fx(v,3)+'</td>').join('')}</tr></table>`;
-  return`<div class="chart"><h3>Our estimates and soil (Earth Engine)</h3>${on}${so}${sm}<div class="hint" style="margin-top:6px">Same onset rule for every source: ${COMPARE.meta.rule}. Sources are shown separately, never blended. Soil moisture is modelled (ERA5-Land, about 11 km pixels), so neighbouring woredas can share a value.</div></div>`}
+  return`<div class="chart"><h3>Our estimates and soil (Earth Engine)</h3>${on}${so}<div class="hint" style="margin-top:6px">Same onset rule for every source: ${COMPARE.meta.rule}. Sources are shown separately, never blended. Soil moisture is modelled (ERA5-Land, about 11 km pixels), so neighbouring woredas can share a value.</div></div>`}
 function onsetBlock(z){const o=z.onset;if(!o&&level===3)return'<div class="chart"><h3>Rainy-season onset 2026</h3><div class="hint">No onset recorded for this woreda.</div></div>';if(!o)return'';
   const st=o.p10==null||o.p90==null?'no climatological range available':o.d<o.p10?'earlier than the usual range':o.d>o.p90?'later than the usual range':'within the usual range';
   return`<div class="chart"><h3>Rainy-season onset 2026 (CHIRPS)</h3><table><tr><th>2026 onset</th><th>Normal (median)</th><th>Usual range (p10–p90)</th></tr><tr><td><b>${fdoy(o.d)}</b></td><td>${o.m==null?'–':fdoy(o.m)}</td><td>${o.p10==null?'–':fdoy(o.p10)+' – '+fdoy(o.p90)}</td></tr></table><div class="hint" style="margin-top:6px">${o.m==null||o.d===o.m?(o.m==null?'':'On the median · '):Math.abs(o.d-o.m)+(Math.abs(o.d-o.m)===1?' day ':' days ')+(o.d>o.m?'later':'earlier')+' than the median · '}${st}. Source: onset.csv.xlsx, sync ${ONSET.sync}.</div></div>`}
@@ -431,6 +439,7 @@ function panel(){
   <div class="chart"><h3>What farmers asked about, by month${z.inherited?' (parent zone)':''}</h3>${mixChart(z)}</div>
   <div class="chart"><h3>Greenness vs normal (NDVI)</h3>${spark(z.ndvi_anom,'#008300','anom',v=>(v>0?'+':'')+v.toFixed(3))}</div>
   <div class="chart"><h3>Rainfall vs normal (%)</h3>${spark(z.rain_anom,'#1baf7a','anom',v=>(v>0?'+':'')+Math.round(v)+'%')}</div>
+  ${soilBlock(z)}
   ${onsetBlock(z)}
   ${cmpBlock(z)}
   ${cropBlock(z)}
@@ -460,7 +469,6 @@ mr.oninput=()=>{cur=+mr.value;paint()};
 document.getElementById('level').onchange=e=>setLevel(+e.target.value);
 document.getElementById('arm').onchange=e=>{focus=null;document.getElementById('find').value='';armSel=e.target.value;fillFind();if(armSel!=='all'&&level!==3)setLevel(3);else{sel=null;paint()}};
 document.getElementById('layer').onchange=e=>{layerKey=e.target.value;const L=LAYERS[layerKey];
-  if(L.win&&(months[cur]<L.win[0]||months[cur]>L.win[1])){cur=months.indexOf('2026-07');mr.value=cur}
   if(L.w3&&level!==3)setLevel(3);else paint()};
 document.getElementById('diff').onchange=paint;document.getElementById('doc').onchange=paint;document.getElementById('adj').onchange=()=>{paint();if(sel)panel()};
 const band=document.getElementById('band');band.innerHTML=`<span style="left:${FC0/(months.length-1)*100}%;width:${(FC1-FC0)/(months.length-1)*100}%"></span>`;
@@ -506,7 +514,7 @@ document.getElementById('caveats').innerHTML=`<ul style="margin:0;padding-left:1
 <li>Admin 3 (woreda) view: satellite and rainfall are computed per woreda, but FarmerChat records are only matched to admin-2 zones, so woredas show their parent zone's usage. The usage-versus-satellite tests on the Results tab stay at admin 2. Many woredas are only a few km across, so neighbouring woredas can share the same 1 km (NDVI) or 5 km (rainfall) cell and look alike.</li>
 <li>Onset estimates (Map layers under "Onset: compare sources"): the registry's own onset rule is not published, so we fitted one to its dates (${COMPARE.meta.rule}). It matches closely for most woredas but not all, so treat it as a cross-check, not a replacement. The Earth Engine version uses CHIRPS v2 (v3 is not in Earth Engine) and agrees much less closely.</li>
 <li>Independent rainfall sources (Map layers under "Onset: independent rainfall sources"): IMERG (NASA), GSMaP (JAXA, with and without gauge calibration) and ERA5-Land (a weather model) each get their own onset date from the same rule as our CHIRPS v3 estimate, and are never blended. CHIRPS v2 and v3 are one family, the two GSMaP versions are one product, and GSMaP and IMERG both use the GPM microwave satellites, so they are not fully independent. They differ in bias (IMERG reads wetter, satellite-only GSMaP drier), so a source disagreeing with the registry is weak evidence on its own. NOAA CPC was tried and dropped: it has almost no rain gauges in Ethiopia.</li>
-<li>Soil layers come from Google Earth Engine for the 343 woredas processed. iSDAsoil is a 30 m model map labelled 2001–2017 and is less accurate in dense forest (CC BY 4.0). Soil moisture is modelled, not measured: ERA5-Land pixels are about 11 km, so neighbouring woredas can share a value; it covers May to September 2026 against a 2018–25 average. Contains modified Copernicus Climate Change Service information.</li>
+<li>Soil properties come from Google Earth Engine for the 343 woredas processed. iSDAsoil is a 30 m model map labelled 2001–2017 and is less accurate in dense forest (CC BY 4.0). Soil moisture is modelled, not measured: ERA5-Land pixels are about 11 km, so neighbouring woredas can share a value; it is shown for every month from January 2024 against the 2018–2023 average of the same month, for every woreda and zone. Contains modified Copernicus Climate Change Service information.</li>
 <li>Crops grown come from HarvestStat's official zone statistics (Meher season, 2016 to 2021), so they describe the cropping mix, not 2026, and woredas share their zone's mix. Crops asked about are English keywords in FarmerChat queries from the public Hugging Face file, which has a region but no zone, and about half the Ethiopian queries have no region at all. Farmers who use FarmerChat are not a sample of all farmers, and a mention does not mean the farmer grows the crop.</li>
 <li>Data sources and credit: crop statistics, HarvestStat Africa (Lee et al. 2025, Scientific Data, https://doi.org/10.1038/s41597-025-05001-z); FarmerChat queries, DigiGreen/farmerchat-queries-large on Hugging Face (CC BY 4.0); soil properties, iSDAsoil (CC BY 4.0) via Google Earth Engine; soil moisture, ERA5-Land (Copernicus Climate Change Service) via Google Earth Engine; rainfall, CHIRPS (Climate Hazards Center, UC Santa Barbara), IMERG (NASA GPM) and GSMaP (JAXA) via Google Earth Engine; greenness, MODIS; cropland, ESA WorldCover; population, WorldPop.</li>
 <li>Main-season (Meher) markers come from the 16-day NDVI curve: green-up is when greenness reaches halfway between its early-season low and its peak. Zones without a clear single season are left blank.</li>

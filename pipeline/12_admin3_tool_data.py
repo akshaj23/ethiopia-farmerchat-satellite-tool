@@ -67,7 +67,7 @@ for m in METRICS:
 ph.to_csv(f"{D}/phenology3_zone_year.csv", index=False)
 
 # ---- tool data ----
-months = [f"{y}-{m:02d}" for y in (2025, 2026) for m in range(1, 13) if (y, m) <= (2026, 10)]
+months = [f"{y}-{m:02d}" for y in (2024, 2025, 2026) for m in range(1, 13) if (y, m) <= (2026, 10)]
 nd_i = ndm.set_index([P, "month"]); rn_i = rain.set_index([P, "month"])
 def val(df, key, col):
     try:

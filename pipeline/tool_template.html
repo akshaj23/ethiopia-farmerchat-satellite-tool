@@ -151,7 +151,7 @@ th:first-child,td:first-child{text-align:left}
   <div class="slider">
     <div class="row"><button id="play">▶ Play</button><span id="mlabel"></span><input type="range" id="month" min="0" value="0" step="1"></div>
     <div class="band" id="band"></div>
-    <div class="bandlab">Blue bar: months that have FarmerChat records</div>
+    <div class="bandlab">Blue bar: months that have FarmerChat records · Hatched bar: no satellite greenness scenes (Jul–Oct 2025)</div>
   </div>
 </div>
 <main id="mainv">
@@ -168,7 +168,7 @@ th:first-child,td:first-child{text-align:left}
 </div>
 <div id="results">
   <h2>Did high-use zones change more in 2026?</h2>
-  <div class="note">Each dot is a zone with at least 30 FarmerChat queries (Addis Ababa, Dire Dawa and Finfine excluded as urban). The vertical axis is how far the 2026 main-season value is from the zone's own 2018–24 average, after removing what that year's rainfall would explain. 2024 is shown as a comparison: FarmerChat did not exist then, so a link in 2024 that is as strong as the 2026 link would point to ordinary differences between zones and not to the service. (2025 could not be used: the public MODIS catalogue has no scenes for August to October 2025.)</div>
+  <div class="note">Each dot is a zone with at least 30 FarmerChat queries (Addis Ababa, Dire Dawa and Finfine excluded as urban). The vertical axis is how far the 2026 main-season value is from the zone's own 2018–24 average, after removing what that year's rainfall would explain. 2024 is shown as a comparison: FarmerChat did not exist then, so a link in 2024 that is as strong as the 2026 link would point to ordinary differences between zones and not to the service. (2025 could not be used: the satellite archive this tool reads has no MODIS scenes between 26 June and mid-November 2025, which covers the whole 2025 main season. We have left that gap visible and have not filled it.)</div>
   <div class="controls" style="padding:10px 0;border:0;background:none">
     <label>Season measure<select id="rmetric">
       <option value="greenup_doy">Green-up date (days; negative = earlier)</option>
@@ -217,6 +217,8 @@ const SEQ={blue:ramp(['#dce9f8','#a9cbf0','#5b9be0','#2a78d6','#154c92'].map(hex
 const DIV=ramp(['#c2410c','#f19a73','#ecebe7','#7fb0ea','#1d5fb8'].map(hex));
 const fdoy=d=>{const t=new Date(Date.UTC(2026,0,d));return t.getUTCDate()+' '+MN[t.getUTCMonth()]};
 const dayfmt=v=>(v>0?'+':'')+v.toFixed(0)+' days';
+// months with no MODIS scenes in the archive we read (Microsoft Planetary Computer): left blank on purpose, not filled from another source
+const GAP=['2025-07','2025-10'];
 const CROPCOL={Teff:'#c0722c',Maize:'#e5c62e',Wheat:'#8fb339',Sorghum:'#b2182b',Barley:'#4c9be8',Coffee:'#5a3825',Other:'#a9a8a2'};
 const cshare=(z,n)=>z.crop?(z.crop.s[n]||0):null;
 const cropNote='Share of harvested Meher-season area, HarvestStat zone statistics for '+CROP.years[0]+'–'+CROP.years[1]+'. The statistics are per zone, so woredas and zones take the mix of the HarvestStat zone that holds their centre. Grey = no statistics (mostly Somali region). The month slider does not change this layer.';
@@ -256,8 +258,8 @@ const LAYERS={
  usage_pc:{label:'Queries per 1,000 people',seq:SEQ.blue,fc:true,sqrt:true,fmt:v=>v.toFixed(2),dom:[0,.12],get:(z,i)=>z.q[i]/(z.upop||z.pop)*1000},
  usage_n:{label:'Queries',seq:SEQ.blue,fc:true,sqrt:true,fmt:v=>Math.round(v),dom:[0,40],get:(z,i)=>z.q[i]},
  wp:{label:'Weather or planting share',seq:SEQ.blue,fc:true,fmt:v=>(v*100).toFixed(0)+'%',dom:[0,.5],get:(z,i)=>z.q[i]>=5?z.wp[i]/z.q[i]:null},
- ndvi:{label:'NDVI',seq:SEQ.green,fmt:v=>v.toFixed(2),dom:[.15,.75],get:(z,i)=>z.ndvi[i]},
- ndvi_anom:{label:'NDVI vs normal',div:true,fmt:v=>(v>0?'+':'')+v.toFixed(3),dom:[-.15,.15],get:(z,i)=>z.ndvi_anom[i]},
+ ndvi:{label:'NDVI',seq:SEQ.green,gap:GAP,fmt:v=>v.toFixed(2),dom:[.15,.75],get:(z,i)=>z.ndvi[i]},
+ ndvi_anom:{label:'NDVI vs normal',div:true,gap:GAP,fmt:v=>(v>0?'+':'')+v.toFixed(3),dom:[-.15,.15],get:(z,i)=>z.ndvi_anom[i]},
  rain:{label:'Rainfall (mm)',seq:SEQ.aqua,fmt:v=>Math.round(v),dom:[0,300],get:(z,i)=>z.rain[i]},
  shift_green:{label:'Green-up shift (days)',div:true,static:true,shiftlab:['earlier','later'],fmt:v=>(v>0?'+':'')+v.toFixed(0)+' days',dom:[-20,20],get:z=>pv(z,'greenup_doy')},
  shift_len:{label:'Season length shift (days)',div:true,static:true,shiftlab:['shorter','longer'],fmt:v=>(v>0?'+':'')+v.toFixed(0)+' days',dom:[-30,30],get:z=>pv(z,'season_len')},
@@ -357,9 +359,9 @@ function paint0(){
     document.getElementById('legend').innerHTML='<b>Usage group, Oct 2025 – May 2026</b>'+['high','mid','low','minimal'].map(k=>`<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><i style="width:12px;height:12px;background:${TIERCOL[k]};border:1px solid #ccc;display:inline-block"></i>${TIERNAME[k]}</div>`).join('')+'<div class="hint" style="margin-top:4px">Groups use queries per 1,000 people among zones with 30+ queries. Addis Ababa, Dire Dawa and Finfine are excluded as urban.</div>'+(outline?'<div style="margin-top:4px"><i style="width:12px;height:12px;border:2px solid #6250d6;display:inline-block"></i> region named in Digital Green documents</div>':'');
     if(level===3)document.getElementById('legend').innerHTML+='<div class="hint" style="margin-top:4px">Admin 3: each woreda shows its parent zone\'s group.</div>';if(sel)panel();return;
   }
-  const L=LAYERS[layerKey],S=scaleFor(layerKey),noFC=L.fc&&(cur<FC0||cur>FC1);
+  const L=LAYERS[layerKey],S=scaleFor(layerKey),noFC=(L.fc&&(cur<FC0||cur>FC1))||(L.gap&&months[cur]>=L.gap[0]&&months[cur]<=L.gap[1]);
   const nd=document.getElementById('nodata');
-  nd.style.display=(noFC||L.static)?'block':'none';nd.textContent=(L.w3&&level===2)?'This layer exists per woreda only. Switch Zone level to Admin 3 to see it.':L.note?L.note:L.static?'Whole 2026 main season (planting to peak, about Mar–Oct) compared with the zone\'s own 2018–24 average. The month slider does not change this layer. Grey = no clear single season or too little data.':'No FarmerChat records for '+fmtM(months[cur])+'. The dataset covers Oct 2025 to May 2026.';
+  nd.style.display=(noFC||L.static)?'block':'none';nd.textContent=(L.w3&&level===2)?'This layer exists per woreda only. Switch Zone level to Admin 3 to see it.':(noFC&&L.gap)?'No MODIS greenness scenes exist for July to October 2025 in the satellite archive this tool reads (the last scene before the gap is 26 June, the next is in mid-November), so those months are blank. This is a gap in the data source, not in the field, and we have left it visible instead of filling it.':L.note?L.note:L.static?'Whole 2026 main season (planting to peak, about Mar–Oct) compared with the zone\'s own 2018–24 average. The month slider does not change this layer. Grey = no clear single season or too little data.':'No FarmerChat records for '+fmtM(months[cur])+'. The dataset covers Oct 2025 to May 2026.';
   Z.forEach(z=>{const f=FE[z.pcode];if(!f)return;
     const v=noFC?null:value(z,layerKey,cur);
     f._el.setAttribute('fill',v==null?'#e9e8e4':S.f(v));f._el.classList.toggle('sel',z.pcode===sel);f._v=v});
@@ -437,14 +439,14 @@ function panel(){
   <div class="kpi"><b>${TIERNAME[z.tier]?z.tier:'–'}</b><span>usage group${z.inherited?' (parent zone)':''}</span></div><div class="kpi"><b>${z.wp_share==null?'–':Math.round(z.wp_share*100)+'%'}</b><span>about weather or planting</span></div></div>
   <div class="chart"><h3>Queries per month${z.inherited?' (parent zone: '+z.parentName+')':''}</h3>${spark(z.q,'#2a78d6','bar',v=>v+' queries')}</div>
   <div class="chart"><h3>What farmers asked about, by month${z.inherited?' (parent zone)':''}</h3>${mixChart(z)}</div>
-  <div class="chart"><h3>Greenness vs normal (NDVI)</h3>${spark(z.ndvi_anom,'#008300','anom',v=>(v>0?'+':'')+v.toFixed(3))}</div>
+  <div class="chart"><h3>Greenness vs normal (NDVI)</h3>${spark(z.ndvi_anom,'#008300','anom',v=>(v>0?'+':'')+v.toFixed(3))}<div class="hint">Blank July to October 2025: no MODIS scenes in the satellite archive we read. Not filled.</div></div>
   <div class="chart"><h3>Rainfall vs normal (%)</h3>${spark(z.rain_anom,'#1baf7a','anom',v=>(v>0?'+':'')+Math.round(v)+'%')}</div>
   ${soilBlock(z)}
   ${onsetBlock(z)}
   ${cmpBlock(z)}
   ${cropBlock(z)}
   <div class="chart"><h3>Main season (Meher) markers</h3><table><tr><th></th><th>Green-up day of year</th><th>Peak NDVI</th><th>Length (days)</th></tr>${rows}${shiftRow(ph)}</table>
-  <div class="hint" style="margin-top:6px">Shaded band in charts = months with FarmerChat records. Dashed line = month on the slider.</div></div>`;
+  <div class="hint" style="margin-top:6px">Shaded band in charts = months with FarmerChat records. Dashed line = month on the slider. The 2025 row is blank because the archive has no MODIS scenes from late June to mid-November 2025.</div></div>`;
 }
 // ---- controls ----
 // Dropdown of places, grouped by parent zone (woredas) or region (zones). Only lists what the arm filter leaves visible.
@@ -471,7 +473,8 @@ document.getElementById('arm').onchange=e=>{focus=null;document.getElementById('
 document.getElementById('layer').onchange=e=>{layerKey=e.target.value;const L=LAYERS[layerKey];
   if(L.w3&&level!==3)setLevel(3);else paint()};
 document.getElementById('diff').onchange=paint;document.getElementById('doc').onchange=paint;document.getElementById('adj').onchange=()=>{paint();if(sel)panel()};
-const band=document.getElementById('band');band.innerHTML=`<span style="left:${FC0/(months.length-1)*100}%;width:${(FC1-FC0)/(months.length-1)*100}%"></span>`;
+const band=document.getElementById('band'),G0=months.indexOf(GAP[0]),G1=months.indexOf(GAP[1]);
+band.innerHTML=`<span id="gapband" style="left:${G0/(months.length-1)*100}%;width:${(G1-G0)/(months.length-1)*100}%;opacity:1;background:repeating-linear-gradient(45deg,#8d8b84,#8d8b84 3px,#dddcd6 3px,#dddcd6 6px)"></span><span style="left:${FC0/(months.length-1)*100}%;width:${(FC1-FC0)/(months.length-1)*100}%"></span>`;
 let timer=null;document.getElementById('play').onclick=function(){if(timer){clearInterval(timer);timer=null;this.textContent='▶ Play';return}
   this.textContent='❚❚ Pause';timer=setInterval(()=>{cur=(cur+1)%months.length;mr.value=cur;paint()},700)};
 // ---- results tab ----
@@ -517,8 +520,9 @@ document.getElementById('caveats').innerHTML=`<ul style="margin:0;padding-left:1
 <li>Soil properties come from Google Earth Engine for the 343 woredas processed. iSDAsoil is a 30 m model map labelled 2001–2017 and is less accurate in dense forest (CC BY 4.0). Soil moisture is modelled, not measured: ERA5-Land pixels are about 11 km, so neighbouring woredas can share a value; it is shown for every month from January 2024 against the 2018–2023 average of the same month, for every woreda and zone. Contains modified Copernicus Climate Change Service information.</li>
 <li>Crops grown come from HarvestStat's official zone statistics (Meher season, 2016 to 2021), so they describe the cropping mix, not 2026, and woredas share their zone's mix. Crops asked about are English keywords in FarmerChat queries from the public Hugging Face file, which has a region but no zone, and about half the Ethiopian queries have no region at all. Farmers who use FarmerChat are not a sample of all farmers, and a mention does not mean the farmer grows the crop.</li>
 <li>Data sources and credit: crop statistics, HarvestStat Africa (Lee et al. 2025, Scientific Data, https://doi.org/10.1038/s41597-025-05001-z); FarmerChat queries, DigiGreen/farmerchat-queries-large on Hugging Face (CC BY 4.0); soil properties, iSDAsoil (CC BY 4.0) via Google Earth Engine; soil moisture, ERA5-Land (Copernicus Climate Change Service) via Google Earth Engine; rainfall, CHIRPS (Climate Hazards Center, UC Santa Barbara), IMERG (NASA GPM) and GSMaP (JAXA) via Google Earth Engine; greenness, MODIS; cropland, ESA WorldCover; population, WorldPop.</li>
+<li>Gap in the greenness data: the MODIS archive this tool reads (Microsoft Planetary Computer) has no scenes from 26 June to mid-November 2025, so NDVI is blank for July to October 2025, November 2025 rests on two scenes instead of about four, and 2025 has no season markers. There is also a short gap in late November and December 2022, inside the 2018 to 2024 normal. We have not filled either gap: on the map the months are blank with a note, and the slider marks them with a hatched bar.</li>
 <li>Main-season (Meher) markers come from the 16-day NDVI curve: green-up is when greenness reaches halfway between its early-season low and its peak. Zones without a clear single season are left blank.</li>
-<li>If the 2026 link is no stronger than the 2019–24 yardstick and the 2024 comparison, there is no evidence yet of an effect of FarmerChat.</li><li>The satellite series uses both MODIS Terra and Aqua. No scenes exist in the public catalogue for August to October 2025, so 2025 season markers are blank.</li><li>Usage groups come from who used the chat app. They are not an official list of Digital Green programme districts.</li></ul>`;
+<li>If the 2026 link is no stronger than the 2019–24 yardstick and the 2024 comparison, there is no evidence yet of an effect of FarmerChat.</li><li>The satellite series uses both MODIS Terra and Aqua. The MODIS archive this tool reads has no scenes from late June to mid-November 2025 (see the gap note below), so 2025 season markers are blank.</li><li>Usage groups come from who used the chat app. They are not an official list of Digital Green programme districts.</li></ul>`;
 // tabs
 function tab(n){[1,2,3].forEach(k=>document.getElementById('t'+k).classList.toggle('on',k===n));
   document.getElementById('mainv').style.display=n===1?'grid':'none';document.getElementById('ctl').style.display=n===1?'flex':'none';document.getElementById('results').style.display=n===2?'block':'none';

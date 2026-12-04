@@ -122,6 +122,16 @@ th:first-child,td:first-child{text-align:left}
         <option value="onset_ee">Onset date: Earth Engine (CHIRPS v2)</option>
         <option value="onset_ee_diff">Earth Engine minus registry (days)</option>
       </optgroup>
+      <optgroup label="Onset: independent rainfall sources (admin 3)">
+        <option value="onset_im">Onset date: IMERG (NASA)</option>
+        <option value="onset_im_diff">IMERG minus registry (days)</option>
+        <option value="onset_gs">Onset date: GSMaP gauge-calibrated (JAXA)</option>
+        <option value="onset_gs_diff">GSMaP gauge-calibrated minus registry (days)</option>
+        <option value="onset_gr">Onset date: GSMaP satellite-only (JAXA)</option>
+        <option value="onset_gr_diff">GSMaP satellite-only minus registry (days)</option>
+        <option value="onset_er">Onset date: ERA5-Land (weather model)</option>
+        <option value="onset_er_diff">ERA5-Land minus registry (days)</option>
+      </optgroup>
       <optgroup label="Soil, from Earth Engine (admin 3)">
         <option value="sm_anom">Soil moisture vs normal (use slider, May–Sep 2026)</option>
         <option value="clay">Clay, 0–20 cm</option>
@@ -249,6 +259,17 @@ const LAYERS={
  tier:{label:'Usage group',cat:true,fmt:v=>TIERNAME[v]||'none',get:(z)=>z.tier},
  rain_anom:{label:'Rainfall vs normal (%)',div:true,fmt:v=>(v>0?'+':'')+Math.round(v)+'%',dom:[-100,100],get:(z,i)=>z.rain_anom[i]}
 };
+// Independent rainfall sources: each has its own onset-date layer and its own difference-from-registry layer. Nothing is blended across sources.
+[['im','IMERG (NASA satellite)','IMERG reads wetter than CHIRPS, so the same 20 mm rule tends to find earlier onsets.'],
+ ['gs','GSMaP gauge-calibrated (JAXA satellite)','GSMaP is a separate satellite algorithm, though it shares the GPM microwave data with IMERG.'],
+ ['gr','GSMaP satellite-only (JAXA)','This version reads about 40% low in the highlands, so it tends to find later onsets or none.'],
+ ['er','ERA5-Land (weather model)','A model reanalysis, not an observation; its pattern across woredas agrees only loosely with the satellite products.']].forEach(([k,name,caveat])=>{
+  const n=Object.values(COMPARE.w).filter(x=>x[k]!=null).length;
+  LAYERS['onset_'+k]={label:'Onset date: '+name,seq:SEQ.aqua,static:true,w3:true,fmt:fdoy,dom:[135,235],get:z=>z.cmp&&z.cmp[k]!=null?z.cmp[k]:null,
+    note:'The same onset rule ('+COMPARE.meta.rule+') applied to '+COMPARE.meta[k]+'. '+caveat+' Available for '+n+' woredas. Grey = no onset found or not processed. The month slider does not change this layer.'};
+  LAYERS['onset_'+k+'_diff']={label:name.split(' (')[0]+' minus registry onset (days)',div:true,static:true,w3:true,shiftlab:['source earlier','source later'],fmt:dayfmt,dom:[-20,20],
+    get:z=>z.cmp&&z.cmp[k]!=null&&z.onset?z.cmp[k]-z.onset.d:null,
+    note:'This source\'s onset date minus the registry onset date. Pale = they agree. Grey = one of them is missing. '+caveat+' Each source is shown on its own: nothing is averaged across sources.'}});
 const TIERCOL={high:'#154c92',mid:'#5b9be0',low:'#bcd7f3',minimal:'#e9e8e4',none:'#e9e8e4'};
 const TIERNAME={high:'high use (top third)',mid:'middle third',low:'low use (bottom third)',minimal:'fewer than 30 queries',none:'no queries'};
 function pv(z,k){const p=z.pheno&&z.pheno['2026'];if(!p)return null;const v=p[k+(document.getElementById('adj').checked?'_adj':'_dev')];return v==null?null:v}
@@ -391,10 +412,11 @@ function cmpBlock(z){const c=z.cmp;
   if(!c)return level===3?'<div class="chart"><h3>Our estimates and soil (Earth Engine)</h3><div class="hint">Not processed for this woreda: only the 343 woredas in the onset registry were.</div></div>':'';
   const o=z.onset,f=v=>v==null?'–':fdoy(v),dd=(a,b)=>a==null||b==null?'–':(a-b>0?'+':'')+(a-b);
   const mn=['May','Jun','Jul','Aug','Sep'],fx=(v,n)=>v==null?'–':v.toFixed(n);
-  const on=`<table><tr><th>Onset 2026</th><th>Date</th><th>Days vs registry</th></tr><tr><td>Registry (CHIRPS)</td><td>${o?f(o.d):'–'}</td><td>–</td></tr><tr><td>Our estimate (CHIRPS v3 daily)</td><td>${f(c.v3)}</td><td>${o?dd(c.v3,o.d):'–'}</td></tr><tr><td>Earth Engine (CHIRPS v2 daily)</td><td>${f(c.ee)}</td><td>${o?dd(c.ee,o.d):'–'}</td></tr></table>`;
+  const R=[['Our estimate (CHIRPS v3 daily)','v3'],['CHIRPS v2 (Earth Engine)','ee'],['IMERG (NASA satellite)','im'],['GSMaP gauge-calibrated','gs'],['GSMaP satellite-only','gr'],['ERA5-Land (weather model)','er']];
+  const on=`<table><tr><th>Onset 2026</th><th>Date</th><th>Days vs registry</th></tr><tr><td>Registry (CHIRPS)</td><td>${o?f(o.d):'–'}</td><td>–</td></tr>${R.map(([n,k])=>`<tr><td>${n}</td><td>${f(c[k])}</td><td>${o?dd(c[k],o.d):'–'}</td></tr>`).join('')}</table>`;
   const so=c.clay==null?'':`<table style="margin-top:8px"><tr><th>Soil, 0–20 cm</th><th>Clay %</th><th>Sand %</th><th>pH</th><th>Org. C g/kg</th><th>N g/kg</th></tr><tr><td>iSDAsoil</td><td>${fx(c.clay,0)}</td><td>${fx(c.sand,0)}</td><td>${fx(c.ph,1)}</td><td>${fx(c.soc,0)}</td><td>${fx(c.n,1)}</td></tr></table>`;
   const sm=!c.sm?'':`<table style="margin-top:8px"><tr><th>Soil moisture 0–7 cm</th>${mn.map(m=>'<th>'+m+'</th>').join('')}</tr><tr><td>2026</td>${c.sm.map(v=>'<td>'+fx(v,3)+'</td>').join('')}</tr><tr><td>2018–25 average</td>${c.smb.map(v=>'<td>'+fx(v,3)+'</td>').join('')}</tr></table>`;
-  return`<div class="chart"><h3>Our estimates and soil (Earth Engine)</h3>${on}${so}${sm}<div class="hint" style="margin-top:6px">Our rule: ${COMPARE.meta.rule}. Soil moisture is modelled (ERA5-Land, about 11 km pixels), so neighbouring woredas can share a value.</div></div>`}
+  return`<div class="chart"><h3>Our estimates and soil (Earth Engine)</h3>${on}${so}${sm}<div class="hint" style="margin-top:6px">Same onset rule for every source: ${COMPARE.meta.rule}. Sources are shown separately, never blended. Soil moisture is modelled (ERA5-Land, about 11 km pixels), so neighbouring woredas can share a value.</div></div>`}
 function onsetBlock(z){const o=z.onset;if(!o&&level===3)return'<div class="chart"><h3>Rainy-season onset 2026</h3><div class="hint">No onset recorded for this woreda.</div></div>';if(!o)return'';
   const st=o.p10==null||o.p90==null?'no climatological range available':o.d<o.p10?'earlier than the usual range':o.d>o.p90?'later than the usual range':'within the usual range';
   return`<div class="chart"><h3>Rainy-season onset 2026 (CHIRPS)</h3><table><tr><th>2026 onset</th><th>Normal (median)</th><th>Usual range (p10–p90)</th></tr><tr><td><b>${fdoy(o.d)}</b></td><td>${o.m==null?'–':fdoy(o.m)}</td><td>${o.p10==null?'–':fdoy(o.p10)+' – '+fdoy(o.p90)}</td></tr></table><div class="hint" style="margin-top:6px">${o.m==null||o.d===o.m?(o.m==null?'':'On the median · '):Math.abs(o.d-o.m)+(Math.abs(o.d-o.m)===1?' day ':' days ')+(o.d>o.m?'later':'earlier')+' than the median · '}${st}. Source: onset.csv.xlsx, sync ${ONSET.sync}.</div></div>`}
@@ -483,9 +505,10 @@ document.getElementById('caveats').innerHTML=`<ul style="margin:0;padding-left:1
 <li>The satellite reads about 1 km pixels weighted to cropland. Many Ethiopian plots are far smaller than that, so zone averages are the only reliable level.</li>
 <li>Admin 3 (woreda) view: satellite and rainfall are computed per woreda, but FarmerChat records are only matched to admin-2 zones, so woredas show their parent zone's usage. The usage-versus-satellite tests on the Results tab stay at admin 2. Many woredas are only a few km across, so neighbouring woredas can share the same 1 km (NDVI) or 5 km (rainfall) cell and look alike.</li>
 <li>Onset estimates (Map layers under "Onset: compare sources"): the registry's own onset rule is not published, so we fitted one to its dates (${COMPARE.meta.rule}). It matches closely for most woredas but not all, so treat it as a cross-check, not a replacement. The Earth Engine version uses CHIRPS v2 (v3 is not in Earth Engine) and agrees much less closely.</li>
+<li>Independent rainfall sources (Map layers under "Onset: independent rainfall sources"): IMERG (NASA), GSMaP (JAXA, with and without gauge calibration) and ERA5-Land (a weather model) each get their own onset date from the same rule as our CHIRPS v3 estimate, and are never blended. CHIRPS v2 and v3 are one family, the two GSMaP versions are one product, and GSMaP and IMERG both use the GPM microwave satellites, so they are not fully independent. They differ in bias (IMERG reads wetter, satellite-only GSMaP drier), so a source disagreeing with the registry is weak evidence on its own. NOAA CPC was tried and dropped: it has almost no rain gauges in Ethiopia.</li>
 <li>Soil layers come from Google Earth Engine for the 343 woredas processed. iSDAsoil is a 30 m model map labelled 2001–2017 and is less accurate in dense forest (CC BY 4.0). Soil moisture is modelled, not measured: ERA5-Land pixels are about 11 km, so neighbouring woredas can share a value; it covers May to September 2026 against a 2018–25 average. Contains modified Copernicus Climate Change Service information.</li>
 <li>Crops grown come from HarvestStat's official zone statistics (Meher season, 2016 to 2021), so they describe the cropping mix, not 2026, and woredas share their zone's mix. Crops asked about are English keywords in FarmerChat queries from the public Hugging Face file, which has a region but no zone, and about half the Ethiopian queries have no region at all. Farmers who use FarmerChat are not a sample of all farmers, and a mention does not mean the farmer grows the crop.</li>
-<li>Data sources and credit: crop statistics, HarvestStat Africa (Lee et al. 2025, Scientific Data, https://doi.org/10.1038/s41597-025-05001-z); FarmerChat queries, DigiGreen/farmerchat-queries-large on Hugging Face (CC BY 4.0); soil properties, iSDAsoil (CC BY 4.0) via Google Earth Engine; soil moisture, ERA5-Land (Copernicus Climate Change Service) via Google Earth Engine; rainfall, CHIRPS (Climate Hazards Center, UC Santa Barbara); greenness, MODIS; cropland, ESA WorldCover; population, WorldPop.</li>
+<li>Data sources and credit: crop statistics, HarvestStat Africa (Lee et al. 2025, Scientific Data, https://doi.org/10.1038/s41597-025-05001-z); FarmerChat queries, DigiGreen/farmerchat-queries-large on Hugging Face (CC BY 4.0); soil properties, iSDAsoil (CC BY 4.0) via Google Earth Engine; soil moisture, ERA5-Land (Copernicus Climate Change Service) via Google Earth Engine; rainfall, CHIRPS (Climate Hazards Center, UC Santa Barbara), IMERG (NASA GPM) and GSMaP (JAXA) via Google Earth Engine; greenness, MODIS; cropland, ESA WorldCover; population, WorldPop.</li>
 <li>Main-season (Meher) markers come from the 16-day NDVI curve: green-up is when greenness reaches halfway between its early-season low and its peak. Zones without a clear single season are left blank.</li>
 <li>If the 2026 link is no stronger than the 2019–24 yardstick and the 2024 comparison, there is no evidence yet of an effect of FarmerChat.</li><li>The satellite series uses both MODIS Terra and Aqua. No scenes exist in the public catalogue for August to October 2025, so 2025 season markers are blank.</li><li>Usage groups come from who used the chat app. They are not an official list of Digital Green programme districts.</li></ul>`;
 // tabs
@@ -513,7 +536,8 @@ function onsetTable(){
   rows.sort((a,b)=>{const x=val(a),y=val(b);if(x==null&&y==null)return a.name.localeCompare(b.name);if(x==null)return 1;if(y==null)return -1;return(x<y?-1:x>y?1:0)*dir});
   const agree=(codes,key)=>{let n=0,w=0,m=0;codes.forEach(c=>{const o=ONSET.w[c],x=COMPARE.w[c];if(!o||!x||x[key]==null)return;n++;const d=Math.abs(x[key]-o.d);if(d<=3)w++;m+=d});return n?`${Math.round(w/n*100)}% within 3 days, average gap ${(m/n).toFixed(1)} days (${n} woredas)`:'no data'};
   const st=Object.keys(ARMS),al=Object.keys(COMPARE.w);
-  document.getElementById('agree').innerHTML=`<b>How closely each source matches the registry onset dates</b><br>Study woredas: our CHIRPS v3 estimate ${agree(st,'v3')}; Earth Engine CHIRPS v2 ${agree(st,'ee')}.<br>All woredas we processed: our CHIRPS v3 estimate ${agree(al,'v3')}; Earth Engine CHIRPS v2 ${agree(al,'ee')}.`;
+  const SRCN=[['v3','Our CHIRPS v3 estimate'],['ee','CHIRPS v2 (Earth Engine)'],['im','IMERG (NASA)'],['gs','GSMaP gauge-calibrated (JAXA)'],['gr','GSMaP satellite-only (JAXA)'],['er','ERA5-Land (weather model)']];
+  document.getElementById('agree').innerHTML='<b>How closely each rainfall source matches the registry onset dates</b> (the same rule for every source; sources are shown separately, never blended)<table style="margin-top:6px"><tr><th>Source</th><th>Study woredas</th><th>All woredas processed</th></tr>'+SRCN.map(([k,n])=>`<tr><td>${n}</td><td>${agree(st,k)}</td><td>${agree(al,k)}</td></tr>`).join('')+'</table><div class="hint" style="margin-top:4px">IMERG reads wetter than CHIRPS and satellite-only GSMaP reads drier, so with one fixed 20 mm threshold they find earlier or later onsets: read each row as what that source sees, not as an error.</div>';
   document.getElementById('tcount').textContent=rows.length+' woredas'+(arm==='all'?'':' in '+arm);
   const th=(key,label,cls)=>`<th data-k="${key}" class="${cls||''}${k===key?' sorted':''}" ${k===key?`data-dir="${dir<0?' ▼':' ▲'}"`:''}>${label}</th>`;
   const f=v=>v==null?'–':fdoy(v);

@@ -39,7 +39,7 @@ svg#map{width:100%;height:100%}
 .zone.off{display:none}
 .zone.sel{stroke:#111;stroke-width:2.2px}
 .zone.doc{stroke:#6250d6;stroke-width:1.8px}
-#legend{position:absolute;left:14px;bottom:14px;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;min-width:210px}
+#legend{position:absolute;left:14px;bottom:14px;background:rgba(255,255,255,.94);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;min-width:210px;max-width:290px}
 #legend .bar{height:10px;border-radius:3px;margin:5px 0 2px}
 #legend .tk{display:flex;justify-content:space-between;color:var(--ink2)}
 #nodata{position:absolute;left:14px;top:12px;background:#fff7e6;border:1px solid #f0d9a8;color:#6b4e00;padding:6px 10px;border-radius:6px;font-size:12px;display:none;max-width:360px}
@@ -107,6 +107,27 @@ th:first-child,td:first-child{text-align:left}
         <option value="onset">Onset date (CHIRPS)</option>
         <option value="onset_dev">Onset days earlier or later than normal</option>
       </optgroup>
+      <optgroup label="Crops grown (HarvestStat, zone statistics)">
+        <option value="crop_dom">Main crop by area</option>
+        <option value="crop_teff">Teff, share of area</option>
+        <option value="crop_maize">Maize, share of area</option>
+        <option value="crop_wheat">Wheat, share of area</option>
+        <option value="crop_sorghum">Sorghum, share of area</option>
+        <option value="crop_barley">Barley, share of area</option>
+        <option value="crop_coffee">Coffee, share of area</option>
+      </optgroup>
+      <optgroup label="Onset: compare sources (admin 3)">
+        <option value="onset_v3">Onset date: our estimate (CHIRPS v3)</option>
+        <option value="onset_diff">Our estimate minus registry (days)</option>
+        <option value="onset_ee">Onset date: Earth Engine (CHIRPS v2)</option>
+        <option value="onset_ee_diff">Earth Engine minus registry (days)</option>
+      </optgroup>
+      <optgroup label="Soil, from Earth Engine (admin 3)">
+        <option value="sm_anom">Soil moisture vs normal (use slider, May–Sep 2026)</option>
+        <option value="clay">Clay, 0–20 cm</option>
+        <option value="ph">Soil pH, 0–20 cm</option>
+        <option value="soc">Organic carbon, 0–20 cm</option>
+      </optgroup>
     </select></label>
   <label><span>Compare</span>
     <span><input type="checkbox" id="diff"> show change from previous month</span></label>
@@ -126,7 +147,8 @@ th:first-child,td:first-child{text-align:left}
 </main>
 <div id="onsettab" style="display:none;padding:16px 20px">
   <h2 style="margin:0 0 4px">Study woredas ranked by how late the 2026 rains started</h2>
-  <div class="note" style="margin-bottom:10px">The 68 woredas in the onset registry, latest onset first. <b>Days vs median</b> is the 2026 CHIRPS onset date minus the CHIRPS median onset date, so a positive number means the rains started later than normal. <b>Status</b> compares the onset with the usual range (10th to 90th percentile of past years). Click a column heading to re-sort, or a row to open that woreda on the map. Woredas with no onset or no normal are listed last.</div>
+  <div class="note" style="margin-bottom:10px">The 68 woredas in the onset registry, latest onset first. <b>Days vs median</b> is the 2026 CHIRPS onset date minus the CHIRPS median onset date, so a positive number means the rains started later than normal. <b>Status</b> compares the onset with the usual range (10th to 90th percentile of past years). Click a column heading to re-sort, or a row to open that woreda on the map. Woredas with no onset or no normal are listed last. The two estimate columns are ours, from daily rainfall, and are shown next to the registry dates so the sources can be compared.</div>
+  <div class="note" id="agree" style="margin-bottom:10px"></div>
   <label style="font-size:12px;color:var(--ink2)">Experiment arm <select id="tarm"><option value="all">All arms</option><option>Control</option><option>Treatment 1</option><option>Treatment 2</option></select></label>
   <span class="hint" id="tcount" style="margin-left:10px"></span>
   <table id="otable" style="margin-top:10px"></table>
@@ -144,6 +166,8 @@ th:first-child,td:first-child{text-align:left}
     <label>Usage measure<select id="rusage"><option value="q_per_1000">Queries per 1,000 people</option><option value="q_per_1000_within_region">Queries per 1,000, compared within region only</option><option value="wp_share">Weather/planting share</option></select></label>
   </div>
   <div class="grid2"><div id="scatter"></div><div id="rtable"></div></div>
+  <h2>Crops grown and crops asked about</h2>
+  <div id="cropcmp"></div>
   <h2>How to read this</h2>
   <div class="note" id="caveats"></div>
 </div>
@@ -153,12 +177,15 @@ const DATA=/*DATA*/null;
 const GEO=/*GEO*/null;
 const ARMS=/*ARMS*/null;
 const ONSET=/*ONSET*/null;
+const CROP=/*CROP*/null;  // crops grown (HarvestStat, zone level) and crops asked about (FarmerChat, region level)
+const COMPARE=/*COMPARE*/null;  // our onset estimates + Earth Engine soil, shown next to (never instead of) the registry onset
 const DATA3=/*DATA3*/null, GEO3=/*GEO3*/null;
 const months=DATA.months, byCode2={}; DATA.zones.forEach(z=>byCode2[z.pcode]=z);
+DATA.zones.forEach(z=>z.crop=CROP.units[CROP.w2[z.pcode]]||null);
 // Admin 3: each woreda has its own satellite series. FarmerChat usage only exists per admin-2 zone, so a woreda
 // carries its parent zone's usage fields (queries, topics, usage group) and is flagged `inherited`.
 const Z3=DATA3.zones.map(w=>{const p=byCode2[w.parent];return Object.assign({},p,{pcode:w.pcode,name:w.name,region:w.region,pop:w.pop,upop:p.pop,area:w.area,
-  ndvi:w.ndvi,ndvi_anom:w.ndvi_anom,rain:w.rain,rain_anom:w.rain_anom,pheno:w.pheno,inherited:true,parentName:p.name,onset:ONSET.w[w.pcode]||null,arm:(ARMS[w.pcode]||{}).arm||null,armDetail:(ARMS[w.pcode]||{}).detail||null})});
+  ndvi:w.ndvi,ndvi_anom:w.ndvi_anom,rain:w.rain,rain_anom:w.rain_anom,pheno:w.pheno,inherited:true,parentName:p.name,onset:ONSET.w[w.pcode]||null,cmp:COMPARE.w[w.pcode]||null,crop:CROP.units[CROP.w3[w.pcode]]||null,arm:(ARMS[w.pcode]||{}).arm||null,armDetail:(ARMS[w.pcode]||{}).detail||null})});
 const byCode3={}; Z3.forEach(z=>byCode3[z.pcode]=z);
 GEO.features.forEach(f=>f.properties.code=f.properties.adm2_pcode);GEO3.features.forEach(f=>f.properties.code=f.properties.adm3_pcode);
 let level=2, Z=DATA.zones, byCode=byCode2, FE={};
@@ -175,7 +202,36 @@ const SEQ={blue:ramp(['#dce9f8','#a9cbf0','#5b9be0','#2a78d6','#154c92'].map(hex
 const DIV=ramp(['#c2410c','#f19a73','#ecebe7','#7fb0ea','#1d5fb8'].map(hex));
 const fdoy=d=>{const t=new Date(Date.UTC(2026,0,d));return t.getUTCDate()+' '+MN[t.getUTCMonth()]};
 const dayfmt=v=>(v>0?'+':'')+v.toFixed(0)+' days';
+const CROPCOL={Teff:'#c0722c',Maize:'#e5c62e',Wheat:'#8fb339',Sorghum:'#b2182b',Barley:'#4c9be8',Coffee:'#5a3825',Other:'#a9a8a2'};
+const cshare=(z,n)=>z.crop?(z.crop.s[n]||0):null;
+const cropNote='Share of harvested Meher-season area, HarvestStat zone statistics for '+CROP.years[0]+'–'+CROP.years[1]+'. The statistics are per zone, so woredas and zones take the mix of the HarvestStat zone that holds their centre. Grey = no statistics (mostly Somali region). The month slider does not change this layer.';
+const cropLayer=(label,n,max)=>({label,seq:SEQ.green,static:true,fmt:v=>(v*100).toFixed(0)+'%',dom:[0,max],get:z=>cshare(z,n),note:cropNote});
 const LAYERS={
+ crop_dom:{label:'Main crop by area',cat:true,fmt:v=>v,get:z=>z.crop?z.crop.t:null},
+ crop_teff:cropLayer('Teff, share of area','Teff',.4),
+ crop_maize:cropLayer('Maize, share of area','Maize',.5),
+ crop_wheat:cropLayer('Wheat, share of area','Wheat',.3),
+ crop_sorghum:cropLayer('Sorghum, share of area','Sorghum',.5),
+ crop_barley:cropLayer('Barley, share of area','Barley',.15),
+ crop_coffee:cropLayer('Coffee, share of area','Coffee',.2),
+ onset_v3:{label:'Onset date: our estimate (CHIRPS v3 daily)',seq:SEQ.aqua,static:true,w3:true,fmt:fdoy,dom:[135,235],get:z=>z.cmp&&z.cmp.v3!=null?z.cmp.v3:null,
+  note:'Our own estimate from daily CHIRPS v3 rainfall: '+COMPARE.meta.rule+'. Available for the 343 woredas we processed. Compare with the registry layer. The month slider does not change this layer.'},
+ onset_ee:{label:'Onset date: Earth Engine (CHIRPS v2 daily)',seq:SEQ.aqua,static:true,w3:true,fmt:fdoy,dom:[135,235],get:z=>z.cmp&&z.cmp.ee!=null?z.cmp.ee:null,
+  note:'The same rule applied to daily CHIRPS v2 rainfall from Google Earth Engine (v3 is not in Earth Engine). Available for 342 woredas. The month slider does not change this layer.'},
+ onset_diff:{label:'Our estimate minus registry onset (days)',div:true,static:true,w3:true,shiftlab:['ours earlier','ours later'],fmt:dayfmt,dom:[-20,20],
+  get:z=>z.cmp&&z.cmp.v3!=null&&z.onset?z.cmp.v3-z.onset.d:null,
+  note:'Our CHIRPS v3 estimate minus the registry onset date. Pale = the two agree. Grey = one of them is missing. The registry\'s own rule is not published: ours is a fitted match.'},
+ onset_ee_diff:{label:'Earth Engine estimate minus registry onset (days)',div:true,static:true,w3:true,shiftlab:['EE earlier','EE later'],fmt:dayfmt,dom:[-20,20],
+  get:z=>z.cmp&&z.cmp.ee!=null&&z.onset?z.cmp.ee-z.onset.d:null,
+  note:'The Earth Engine (CHIRPS v2) estimate minus the registry onset date. Larger gaps than our v3 estimate show that v2 is a poor stand-in for onset.'},
+ clay:{label:'Clay, 0–20 cm (%)',seq:SEQ.blue,static:true,w3:true,fmt:v=>v.toFixed(0)+'%',dom:[20,50],get:z=>z.cmp&&z.cmp.clay!=null?z.cmp.clay:null,
+  note:'iSDAsoil (30 m model map, Earth Engine), averaged per woreda. Available for the 343 woredas we processed.'},
+ ph:{label:'Soil pH, 0–20 cm',seq:SEQ.aqua,static:true,w3:true,fmt:v=>v.toFixed(1),dom:[5.5,7.8],get:z=>z.cmp&&z.cmp.ph!=null?z.cmp.ph:null,
+  note:'iSDAsoil (30 m model map, Earth Engine), averaged per woreda. Available for the 343 woredas we processed.'},
+ soc:{label:'Organic carbon, 0–20 cm (g/kg)',seq:SEQ.green,static:true,w3:true,fmt:v=>v.toFixed(0),dom:[8,30],get:z=>z.cmp&&z.cmp.soc!=null?z.cmp.soc:null,
+  note:'iSDAsoil (30 m model map, Earth Engine), averaged per woreda. Available for the 343 woredas we processed.'},
+ sm_anom:{label:'Soil moisture vs 2018–25 normal (0–7 cm)',div:true,w3:true,win:['2026-05','2026-09'],fmt:v=>(v>0?'+':'')+v.toFixed(3),dom:[-.1,.1],
+  get:(z,i)=>{const m=months[i];if(!z.cmp||!z.cmp.sm||m<'2026-05'||m>'2026-09')return null;const k=+m.slice(5)-5,a=z.cmp.sm[k],b=z.cmp.smb[k];return a==null||b==null?null:a-b}},
  onset:{label:'Rainy-season onset date, 2026 (CHIRPS)',seq:SEQ.aqua,static:true,w3:true,fmt:fdoy,dom:[135,235],get:z=>z.onset?z.onset.d:null,
   note:'Date the 2026 rainy-season onset rule was met, from CHIRPS rainfall. Available for 345 woredas. The month slider does not change this layer. Grey = no onset recorded.'},
  onset_dev:{label:'Onset vs normal (days)',div:true,static:true,w3:true,shiftlab:['earlier','later'],fmt:dayfmt,dom:[-40,40],
@@ -262,15 +318,21 @@ function paint0(){
   document.getElementById('mlabel').textContent=fmtM(months[cur]);
   const outline=document.getElementById('doc').checked;
   Z.forEach(z=>{const f=FE[z.pcode];if(f)f._el.classList.toggle('doc',outline&&z.documented)});
+  if(layerKey==='crop_dom'){
+    document.getElementById('nodata').style.display='none';
+    Z.forEach(z=>{const f=FE[z.pcode];if(!f)return;const t=z.crop?z.crop.t:null;f._v=t;f._el.setAttribute('fill',t?(CROPCOL[t]||CROPCOL.Other):'#e9e8e4');f._el.classList.toggle('sel',z.pcode===sel)});
+    document.getElementById('legend').innerHTML='<b>Main crop by area, Meher '+CROP.years[0]+'–'+CROP.years[1]+'</b>'+Object.keys(CROPCOL).map(k=>`<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><i style="width:12px;height:12px;background:${CROPCOL[k]};border:1px solid #ccc;display:inline-block"></i>${k==='Other'?'Other (sesame, fava bean, …)':k}</div>`).join('')+'<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><i style="width:12px;height:12px;background:#e9e8e4;border:1px solid #ccc;display:inline-block"></i>no statistics</div><div class="hint" style="margin-top:4px">HarvestStat zone statistics: zones and woredas take the mix of the HarvestStat zone that holds their centre, so neighbouring woredas can look alike. The main crop is the one with the most harvested area.</div>';
+    if(sel)panel();return;
+  }
   if(layerKey==='tier'){
     document.getElementById('nodata').style.display='none';
     Z.forEach(z=>{const f=FE[z.pcode];if(!f)return;f._v=z.tier;f._el.setAttribute('fill',TIERCOL[z.tier]);f._el.classList.toggle('sel',z.pcode===sel)});
     document.getElementById('legend').innerHTML='<b>Usage group, Oct 2025 – May 2026</b>'+['high','mid','low','minimal'].map(k=>`<div style="display:flex;gap:6px;align-items:center;margin-top:4px"><i style="width:12px;height:12px;background:${TIERCOL[k]};border:1px solid #ccc;display:inline-block"></i>${TIERNAME[k]}</div>`).join('')+'<div class="hint" style="margin-top:4px">Groups use queries per 1,000 people among zones with 30+ queries. Addis Ababa, Dire Dawa and Finfine are excluded as urban.</div>'+(outline?'<div style="margin-top:4px"><i style="width:12px;height:12px;border:2px solid #6250d6;display:inline-block"></i> region named in Digital Green documents</div>':'');
     if(level===3)document.getElementById('legend').innerHTML+='<div class="hint" style="margin-top:4px">Admin 3: each woreda shows its parent zone\'s group.</div>';if(sel)panel();return;
   }
-  const L=LAYERS[layerKey],S=scaleFor(layerKey),noFC=L.fc&&(cur<FC0||cur>FC1);
+  const L=LAYERS[layerKey],S=scaleFor(layerKey),noFC=(L.fc&&(cur<FC0||cur>FC1))||(L.win&&(months[cur]<L.win[0]||months[cur]>L.win[1]));
   const nd=document.getElementById('nodata');
-  nd.style.display=(noFC||L.static)?'block':'none';nd.textContent=(L.w3&&level===2)?'This layer exists per woreda only. Switch Zone level to Admin 3 to see it.':L.note?L.note:L.static?'Whole 2026 main season (planting to peak, about Mar–Oct) compared with the zone\'s own 2018–24 average. The month slider does not change this layer. Grey = no clear single season or too little data.':'No FarmerChat records for '+fmtM(months[cur])+'. The dataset covers Oct 2025 to May 2026.';
+  nd.style.display=(noFC||L.static)?'block':'none';nd.textContent=(L.w3&&level===2)?'This layer exists per woreda only. Switch Zone level to Admin 3 to see it.':(noFC&&L.win)?'Soil moisture was processed for May to September 2026 only. Move the slider to one of those months.':L.note?L.note:L.static?'Whole 2026 main season (planting to peak, about Mar–Oct) compared with the zone\'s own 2018–24 average. The month slider does not change this layer. Grey = no clear single season or too little data.':'No FarmerChat records for '+fmtM(months[cur])+'. The dataset covers Oct 2025 to May 2026.';
   Z.forEach(z=>{const f=FE[z.pcode];if(!f)return;
     const v=noFC?null:value(z,layerKey,cur);
     f._el.setAttribute('fill',v==null?'#e9e8e4':S.f(v));f._el.classList.toggle('sel',z.pcode===sel);f._v=v});
@@ -316,6 +378,23 @@ function mixChart(z){
   const leg=S.map(([nm,c])=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><i style="width:14px;height:3px;background:${c};display:inline-block"></i>${nm}</span>`).join('');
   return `<div class="hint" style="margin:2px 0">${leg}</div>${s}</svg><div class="hint">Share of the month's questions that mention each topic (a question can mention more than one). Months with fewer than 5 questions are left out.</div>`;
 }
+function cropBlock(z){const c=z.crop;
+  if(!c)return'<div class="chart"><h3>Crops grown and crops asked about</h3><div class="hint">No HarvestStat crop statistics for this place (mostly Somali region).</div></div>';
+  const pc=v=>(v*100).toFixed(0)+'%',esc=t=>String(t).replace(/</g,'&lt;');
+  const grown=Object.entries(c.s).filter(([k])=>k!=='Other crops').slice(0,6).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${pc(v)}</td></tr>`).join('');
+  const a=CROP.asked[z.region];
+  const asked=a?Object.entries(a.m).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${pc(v)}</td></tr>`).join(''):'';
+  return`<div class="chart"><h3>Crops grown and crops asked about</h3><table><tr><th>Grown in ${esc(c.n)}</th><th>Share of area</th></tr>${grown}</table>`+
+   (a?`<table style="margin-top:8px"><tr><th>Asked about in ${esc(z.region)} (${a.c.toLocaleString()} crop queries)</th><th>Of crop queries</th></tr>${asked}</table>`:`<div class="hint" style="margin-top:8px">Not enough FarmerChat queries with a recorded location in ${esc(z.region)} to show which crops farmers ask about.</div>`)+
+   `<div class="hint" style="margin-top:6px">Grown: HarvestStat Meher area, ${CROP.years[0]}–${CROP.years[1]}, per zone. Asked: share of crop-mentioning FarmerChat queries that name the crop, per region (a query can name several crops; English words only; about half the queries have no region and are left out here).</div></div>`}
+function cmpBlock(z){const c=z.cmp;
+  if(!c)return level===3?'<div class="chart"><h3>Our estimates and soil (Earth Engine)</h3><div class="hint">Not processed for this woreda: only the 343 woredas in the onset registry were.</div></div>':'';
+  const o=z.onset,f=v=>v==null?'–':fdoy(v),dd=(a,b)=>a==null||b==null?'–':(a-b>0?'+':'')+(a-b);
+  const mn=['May','Jun','Jul','Aug','Sep'],fx=(v,n)=>v==null?'–':v.toFixed(n);
+  const on=`<table><tr><th>Onset 2026</th><th>Date</th><th>Days vs registry</th></tr><tr><td>Registry (CHIRPS)</td><td>${o?f(o.d):'–'}</td><td>–</td></tr><tr><td>Our estimate (CHIRPS v3 daily)</td><td>${f(c.v3)}</td><td>${o?dd(c.v3,o.d):'–'}</td></tr><tr><td>Earth Engine (CHIRPS v2 daily)</td><td>${f(c.ee)}</td><td>${o?dd(c.ee,o.d):'–'}</td></tr></table>`;
+  const so=c.clay==null?'':`<table style="margin-top:8px"><tr><th>Soil, 0–20 cm</th><th>Clay %</th><th>Sand %</th><th>pH</th><th>Org. C g/kg</th><th>N g/kg</th></tr><tr><td>iSDAsoil</td><td>${fx(c.clay,0)}</td><td>${fx(c.sand,0)}</td><td>${fx(c.ph,1)}</td><td>${fx(c.soc,0)}</td><td>${fx(c.n,1)}</td></tr></table>`;
+  const sm=!c.sm?'':`<table style="margin-top:8px"><tr><th>Soil moisture 0–7 cm</th>${mn.map(m=>'<th>'+m+'</th>').join('')}</tr><tr><td>2026</td>${c.sm.map(v=>'<td>'+fx(v,3)+'</td>').join('')}</tr><tr><td>2018–25 average</td>${c.smb.map(v=>'<td>'+fx(v,3)+'</td>').join('')}</tr></table>`;
+  return`<div class="chart"><h3>Our estimates and soil (Earth Engine)</h3>${on}${so}${sm}<div class="hint" style="margin-top:6px">Our rule: ${COMPARE.meta.rule}. Soil moisture is modelled (ERA5-Land, about 11 km pixels), so neighbouring woredas can share a value.</div></div>`}
 function onsetBlock(z){const o=z.onset;if(!o&&level===3)return'<div class="chart"><h3>Rainy-season onset 2026</h3><div class="hint">No onset recorded for this woreda.</div></div>';if(!o)return'';
   const st=o.p10==null||o.p90==null?'no climatological range available':o.d<o.p10?'earlier than the usual range':o.d>o.p90?'later than the usual range':'within the usual range';
   return`<div class="chart"><h3>Rainy-season onset 2026 (CHIRPS)</h3><table><tr><th>2026 onset</th><th>Normal (median)</th><th>Usual range (p10–p90)</th></tr><tr><td><b>${fdoy(o.d)}</b></td><td>${o.m==null?'–':fdoy(o.m)}</td><td>${o.p10==null?'–':fdoy(o.p10)+' – '+fdoy(o.p90)}</td></tr></table><div class="hint" style="margin-top:6px">${o.m==null||o.d===o.m?(o.m==null?'':'On the median · '):Math.abs(o.d-o.m)+(Math.abs(o.d-o.m)===1?' day ':' days ')+(o.d>o.m?'later':'earlier')+' than the median · '}${st}. Source: onset.csv.xlsx, sync ${ONSET.sync}.</div></div>`}
@@ -331,6 +410,8 @@ function panel(){
   <div class="chart"><h3>Greenness vs normal (NDVI)</h3>${spark(z.ndvi_anom,'#008300','anom',v=>(v>0?'+':'')+v.toFixed(3))}</div>
   <div class="chart"><h3>Rainfall vs normal (%)</h3>${spark(z.rain_anom,'#1baf7a','anom',v=>(v>0?'+':'')+Math.round(v)+'%')}</div>
   ${onsetBlock(z)}
+  ${cmpBlock(z)}
+  ${cropBlock(z)}
   <div class="chart"><h3>Main season (Meher) markers</h3><table><tr><th></th><th>Green-up day of year</th><th>Peak NDVI</th><th>Length (days)</th></tr>${rows}${shiftRow(ph)}</table>
   <div class="hint" style="margin-top:6px">Shaded band in charts = months with FarmerChat records. Dashed line = month on the slider.</div></div>`;
 }
@@ -347,7 +428,7 @@ document.getElementById('find').onchange=e=>{const c=e.target.value;if(!c){if(fo
 fillFind();
 // Grey out controls that do nothing for the chosen layer, so every control that looks live is live.
 function syncControls(){
-  const L=LAYERS[layerKey],fixed=!!L.static||layerKey==='tier';
+  const L=LAYERS[layerKey],fixed=!!L.static||!!L.cat;
   document.querySelector('.slider').classList.toggle('off',fixed);
   const set=(id,on)=>{const e=document.getElementById(id);e.disabled=!on;e.closest('label').classList.toggle('off',!on)};
   set('diff',!(fixed||L.div||layerKey==='wp'));set('adj',layerKey.startsWith('shift_'));
@@ -356,7 +437,9 @@ const mr=document.getElementById('month');mr.max=months.length-1;mr.value=cur;
 mr.oninput=()=>{cur=+mr.value;paint()};
 document.getElementById('level').onchange=e=>setLevel(+e.target.value);
 document.getElementById('arm').onchange=e=>{focus=null;document.getElementById('find').value='';armSel=e.target.value;fillFind();if(armSel!=='all'&&level!==3)setLevel(3);else{sel=null;paint()}};
-document.getElementById('layer').onchange=e=>{layerKey=e.target.value;if(LAYERS[layerKey].w3&&level!==3)setLevel(3);else paint()};
+document.getElementById('layer').onchange=e=>{layerKey=e.target.value;const L=LAYERS[layerKey];
+  if(L.win&&(months[cur]<L.win[0]||months[cur]>L.win[1])){cur=months.indexOf('2026-07');mr.value=cur}
+  if(L.w3&&level!==3)setLevel(3);else paint()};
 document.getElementById('diff').onchange=paint;document.getElementById('doc').onchange=paint;document.getElementById('adj').onchange=()=>{paint();if(sel)panel()};
 const band=document.getElementById('band');band.innerHTML=`<span style="left:${FC0/(months.length-1)*100}%;width:${(FC1-FC0)/(months.length-1)*100}%"></span>`;
 let timer=null;document.getElementById('play').onclick=function(){if(timer){clearInterval(timer);timer=null;this.textContent='▶ Play';return}
@@ -399,31 +482,43 @@ document.getElementById('caveats').innerHTML=`<ul style="margin:0;padding-left:1
 <li>FarmerChat records only cover English-preferring users, so they reflect a small and probably better-connected part of the farming population.</li>
 <li>The satellite reads about 1 km pixels weighted to cropland. Many Ethiopian plots are far smaller than that, so zone averages are the only reliable level.</li>
 <li>Admin 3 (woreda) view: satellite and rainfall are computed per woreda, but FarmerChat records are only matched to admin-2 zones, so woredas show their parent zone's usage. The usage-versus-satellite tests on the Results tab stay at admin 2. Many woredas are only a few km across, so neighbouring woredas can share the same 1 km (NDVI) or 5 km (rainfall) cell and look alike.</li>
+<li>Onset estimates (Map layers under "Onset: compare sources"): the registry's own onset rule is not published, so we fitted one to its dates (${COMPARE.meta.rule}). It matches closely for most woredas but not all, so treat it as a cross-check, not a replacement. The Earth Engine version uses CHIRPS v2 (v3 is not in Earth Engine) and agrees much less closely.</li>
+<li>Soil layers come from Google Earth Engine for the 343 woredas processed. iSDAsoil is a 30 m model map labelled 2001–2017 and is less accurate in dense forest (CC BY 4.0). Soil moisture is modelled, not measured: ERA5-Land pixels are about 11 km, so neighbouring woredas can share a value; it covers May to September 2026 against a 2018–25 average. Contains modified Copernicus Climate Change Service information.</li>
+<li>Crops grown come from HarvestStat's official zone statistics (Meher season, 2016 to 2021), so they describe the cropping mix, not 2026, and woredas share their zone's mix. Crops asked about are English keywords in FarmerChat queries from the public Hugging Face file, which has a region but no zone, and about half the Ethiopian queries have no region at all. Farmers who use FarmerChat are not a sample of all farmers, and a mention does not mean the farmer grows the crop.</li>
+<li>Data sources and credit: crop statistics, HarvestStat Africa (Lee et al. 2025, Scientific Data, https://doi.org/10.1038/s41597-025-05001-z); FarmerChat queries, DigiGreen/farmerchat-queries-large on Hugging Face (CC BY 4.0); soil properties, iSDAsoil (CC BY 4.0) via Google Earth Engine; soil moisture, ERA5-Land (Copernicus Climate Change Service) via Google Earth Engine; rainfall, CHIRPS (Climate Hazards Center, UC Santa Barbara); greenness, MODIS; cropland, ESA WorldCover; population, WorldPop.</li>
 <li>Main-season (Meher) markers come from the 16-day NDVI curve: green-up is when greenness reaches halfway between its early-season low and its peak. Zones without a clear single season are left blank.</li>
 <li>If the 2026 link is no stronger than the 2019–24 yardstick and the 2024 comparison, there is no evidence yet of an effect of FarmerChat.</li><li>The satellite series uses both MODIS Terra and Aqua. No scenes exist in the public catalogue for August to October 2025, so 2025 season markers are blank.</li><li>Usage groups come from who used the chat app. They are not an official list of Digital Green programme districts.</li></ul>`;
 // tabs
 function tab(n){[1,2,3].forEach(k=>document.getElementById('t'+k).classList.toggle('on',k===n));
   document.getElementById('mainv').style.display=n===1?'grid':'none';document.getElementById('ctl').style.display=n===1?'flex':'none';document.getElementById('results').style.display=n===2?'block':'none';
   document.getElementById('onsettab').style.display=n===3?'block':'none';if(n===2)results();if(n===3)onsetTable()}
+// ---- crops grown vs asked about (Results tab) ----
+(function(){const n=CROP.national,keys=Object.keys(n.m).sort((a,b)=>n.m[b]-n.m[a]);
+  const rows=keys.map(k=>{const ar=n.area[k];return`<tr><td>${k}</td><td>${(n.m[k]*100).toFixed(1)}%</td><td>${ar==null?'–':(ar*100).toFixed(1)+'%'}</td><td>${ar&&ar>=0.01?(n.m[k]/ar).toFixed(1)+'×':'–'}</td></tr>`}).join('');
+  document.getElementById('cropcmp').innerHTML=`<div class="note" style="margin-bottom:8px">${n.q.toLocaleString()} Ethiopian FarmerChat queries; ${n.c.toLocaleString()} (${(n.c/n.q*100).toFixed(0)}%) name at least one crop. <b>Of crop queries</b> is the share of those that mention the crop (one query can name several). <b>Share of area</b> is the crop's share of harvested Meher area (HarvestStat, ${CROP.years[0]}–${CROP.years[1]}). A ratio above 1× means farmers ask about it more than its area would suggest; it is left blank (–) for crops with under 1% of area or no area statistics, where it would be misleading.</div><table><tr><th>Crop</th><th>Of crop queries</th><th>Share of area</th><th>Asked ÷ area</th></tr>${rows}</table>`})();
 // ---- study-woreda onset table ----
 let osort={k:'dev',dir:-1};
 function onsetRows(){
   const rows=Object.keys(ARMS).map(c=>{const z=byCode3[c],o=ONSET.w[c]||null;if(!z)return null;
     const dev=o&&o.m!=null?o.d-o.m:null;
     const st=!o?'no onset recorded':o.p10==null||o.p90==null?'no usual range':o.d<o.p10?'earlier than usual range':o.d>o.p90?'later than usual range':'within usual range';
-    return{c,name:z.name,zone:z.parentName,arm:ARMS[c].arm,d:o?o.d:null,m:o?o.m:null,p10:o?o.p10:null,p90:o?o.p90:null,dev,st}}).filter(Boolean);
+    const x=COMPARE.w[c]||{},v3=x.v3==null?null:x.v3,ee=x.ee==null?null:x.ee;
+    return{c,name:z.name,zone:z.parentName,arm:ARMS[c].arm,v3,ee,d3:v3!=null&&o?v3-o.d:null,d:o?o.d:null,m:o?o.m:null,p10:o?o.p10:null,p90:o?o.p90:null,dev,st}}).filter(Boolean);
   rows.slice().sort((a,b)=>(b.dev??-1e9)-(a.dev??-1e9)).forEach((r,i)=>r.rank=r.dev==null?null:i+1);
   return rows}
 function onsetTable(){
   const arm=document.getElementById('tarm').value,k=osort.k,dir=osort.dir;
   const rows=onsetRows().filter(r=>arm==='all'||r.arm===arm);
-  const val=r=>k==='name'?r.name.toLowerCase():k==='arm'?r.arm:k==='d'?r.d:r.dev;
+  const val=r=>k==='name'?r.name.toLowerCase():k==='arm'?r.arm:k==='d'?r.d:k==='v3'?r.v3:k==='ee'?r.ee:k==='d3'?r.d3:r.dev;
   rows.sort((a,b)=>{const x=val(a),y=val(b);if(x==null&&y==null)return a.name.localeCompare(b.name);if(x==null)return 1;if(y==null)return -1;return(x<y?-1:x>y?1:0)*dir});
+  const agree=(codes,key)=>{let n=0,w=0,m=0;codes.forEach(c=>{const o=ONSET.w[c],x=COMPARE.w[c];if(!o||!x||x[key]==null)return;n++;const d=Math.abs(x[key]-o.d);if(d<=3)w++;m+=d});return n?`${Math.round(w/n*100)}% within 3 days, average gap ${(m/n).toFixed(1)} days (${n} woredas)`:'no data'};
+  const st=Object.keys(ARMS),al=Object.keys(COMPARE.w);
+  document.getElementById('agree').innerHTML=`<b>How closely each source matches the registry onset dates</b><br>Study woredas: our CHIRPS v3 estimate ${agree(st,'v3')}; Earth Engine CHIRPS v2 ${agree(st,'ee')}.<br>All woredas we processed: our CHIRPS v3 estimate ${agree(al,'v3')}; Earth Engine CHIRPS v2 ${agree(al,'ee')}.`;
   document.getElementById('tcount').textContent=rows.length+' woredas'+(arm==='all'?'':' in '+arm);
   const th=(key,label,cls)=>`<th data-k="${key}" class="${cls||''}${k===key?' sorted':''}" ${k===key?`data-dir="${dir<0?' ▼':' ▲'}"`:''}>${label}</th>`;
   const f=v=>v==null?'–':fdoy(v);
-  document.getElementById('otable').innerHTML='<thead><tr><th>Rank</th>'+th('name','Woreda','l')+'<th class="l">Zone</th>'+th('arm','Arm','l')+th('d','2026 onset')+'<th>Normal (median)</th><th>Usual range</th>'+th('dev','Days vs median')+'<th class="l">Status</th></tr></thead><tbody>'+
-   rows.map(r=>`<tr data-c="${r.c}"><td>${r.rank??'–'}</td><td class="l"><b>${r.name}</b></td><td class="l">${r.zone}</td><td class="l">${r.arm}</td><td>${f(r.d)}</td><td>${f(r.m)}</td><td>${r.p10==null?'–':fdoy(r.p10)+' – '+fdoy(r.p90)}</td><td class="${r.dev>0?'late':r.dev<0?'early':''}">${r.dev==null?'–':(r.dev>0?'+':'')+r.dev}</td><td class="l">${r.st}</td></tr>`).join('')+'</tbody>';
+  document.getElementById('otable').innerHTML='<thead><tr><th>Rank</th>'+th('name','Woreda','l')+'<th class="l">Zone</th>'+th('arm','Arm','l')+th('d','Registry onset')+th('v3','Our estimate (v3)')+th('ee','Earth Engine (v2)')+th('d3','Ours − registry')+'<th>Normal (median)</th><th>Usual range</th>'+th('dev','Days vs median')+'<th class="l">Status</th></tr></thead><tbody>'+
+   rows.map(r=>`<tr data-c="${r.c}"><td>${r.rank??'–'}</td><td class="l"><b>${r.name}</b></td><td class="l">${r.zone}</td><td class="l">${r.arm}</td><td>${f(r.d)}</td><td>${f(r.v3)}</td><td>${f(r.ee)}</td><td>${r.d3==null?'–':(r.d3>0?'+':'')+r.d3}</td><td>${f(r.m)}</td><td>${r.p10==null?'–':fdoy(r.p10)+' – '+fdoy(r.p90)}</td><td class="${r.dev>0?'late':r.dev<0?'early':''}">${r.dev==null?'–':(r.dev>0?'+':'')+r.dev}</td><td class="l">${r.st}</td></tr>`).join('')+'</tbody>';
   document.querySelectorAll('#otable th[data-k]').forEach(h=>h.onclick=()=>{const kk=h.dataset.k;osort=osort.k===kk?{k:kk,dir:-osort.dir}:{k:kk,dir:kk==='name'||kk==='arm'?1:-1};onsetTable()});
   document.querySelectorAll('#otable tbody tr').forEach(tr=>tr.onclick=()=>{const c=tr.dataset.c;tab(1);layerKey='onset_dev';document.getElementById('layer').value=layerKey;setLevel(3);sel=c;paint();panel()})}
 document.getElementById('tarm').onchange=onsetTable;

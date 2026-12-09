@@ -52,18 +52,19 @@ para(d, "**FarmerChat use and satellite signals in Ethiopia**", 17)
 para(d, "An interactive map tool, plus a first look (EDA) at what farmers ask FarmerChat", 9.5, GREY, after=5)
 
 # links box with QR
-t = d.add_table(rows=1, cols=2); t.autofit = False
-w = [Inches(6.0), Inches(1.3)]
+t = d.add_table(rows=1, cols=3); t.autofit = False
+w = [Inches(5.0), Inches(1.15), Inches(1.15)]
 for i, c in enumerate(t.rows[0].cells): c.width = w[i]; shade(c, "EEF4FC")
 for i, col in enumerate(t.columns): col.width = w[i]
-c0, c1 = t.rows[0].cells
+c0, c1, c2 = t.rows[0].cells
 c0.paragraphs[0].text = ""; runs(c0.paragraphs[0], "**Open the tool (no login, runs in any browser)**")
 p = c0.add_paragraph(); hyperlink(p, TOOL, TOOL)
 p = c0.add_paragraph(); p.paragraph_format.space_before = Pt(4); runs(p, "**Code and data pipeline (GitHub)**")
 p = c0.add_paragraph(); hyperlink(p, REPO, REPO)
 para(c0, "Raw data, rasters, FarmerChat records and the EDA notebooks are not in the repository.", 7.6, GREY, before=4)
-buf = io.BytesIO(); qrcode.make(TOOL, box_size=6, border=1).save(buf); buf.seek(0)
-c1.paragraphs[0].add_run().add_picture(buf, width=Inches(0.95)); para(c1, "Scan to open the tool", 7.6, GREY)
+for cc, url, cap in ((c1, TOOL, "Scan: open the tool"), (c2, REPO, "Scan: GitHub repo")):
+    buf = io.BytesIO(); qrcode.make(url, box_size=6, border=1).save(buf); buf.seek(0)
+    cc.paragraphs[0].add_run().add_picture(buf, width=Inches(0.9)); para(cc, cap, 7.2, GREY)
 
 h2("1. The satellite tool: what it is")
 para(d, "A map that puts **where farmers used FarmerChat** next to **what satellites saw on the land**: where the weather turned bad, did high-use areas do better than low-use areas? Works by **zone** (91 admin-2 zones, the finest level of FarmerChat usage) or **woreda** (1,082 admin-3, incl. the 68 experiment woredas: Control, Treatment 1, Treatment 2). Woredas show their parent zone's usage; satellite values are per woreda.", after=3)
@@ -89,6 +90,6 @@ h2("5. What it can and cannot tell you")
 bullets(['**Association only.** Heavy-use zones may differ in roads, phones, income or crops; FarmerChat records cover English-preferring users and start Oct 2025, so there is no before-and-after for the app.', '**Gaps left visible.** No MODIS scenes Jul to Oct 2025 (greenness blank, no 2025 season markers). Satellite pixels (1 to 5 km) are coarser than many woredas and farms.', '**Not yet possible:** showing the app improved yields. That needs recent zone yields (Ethiopian Statistics Service) and Digital Green user-level records and programme start dates.'])
 h2("6. EDA of FarmerChat questions: key findings")
 bullets(['**Countries ask different things.** Of 1.13 million questions (Kenya 858,674; India 238,030; Ethiopia 38,114): Ethiopia asks about wheat, maize, coffee, teff; India chili (27%), rice, wheat; Kenya maize, cattle, chicken, coffee.', "**Heavy repetition.** 65% of India's, 34% of Kenya's, 30% of Ethiopia's questions are asked more than once, so fixing a few common answers helps many farmers. Some India chili data looks like test traffic.", '**Short questions, long answers.** ~13 words in, ~270 out. About 1 in 5 questions has no usable crop or animal label; ~14% are too short or unclear to act on unconfirmed. 86% of answers mention the crop or topic asked.', '**Similar questions get similar advice, rarely local.** Top 5 assets in India, Nigeria, Ethiopia: irrigation-timing questions get the most consistent answers, broad pest and disease ones the most generic. Answers were more alike within a state than across states in only 7 of 67 problems.', '**Follow-ups cannot be verified.** No session IDs or history in the data. Rules called 73.6% follow-ups; a language model agreed barely beyond chance (kappa 0.005), so do not rely on follow-up labels yet.'])
-para(d, "EDA caveats: English-script questions only; text analysis on samples (up to 100,000 per country; 2,000 per asset); categories and answer-similarity notes come from AI models (Qwen, an embedding model), not manual review. FarmerChat data: Digital Green, CC BY 4.0. Other credits: HarvestStat Africa; ERA5-Land (Copernicus C3S).", 7.2, GREY, before=4)
+para(d, "EDA caveats: English-script questions only; text analysis on samples (up to 100,000 per country; 2,000 per asset); categories and similarity notes come from AI models (Qwen, embeddings), not manual review. FarmerChat data: Digital Green, CC BY 4.0.", 7.2, GREY, before=4)
 d.core_properties.title = "FarmerChat and satellite signals in Ethiopia: tool and EDA handout"
 d.save(OUT); print("wrote", OUT)

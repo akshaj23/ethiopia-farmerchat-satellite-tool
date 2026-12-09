@@ -40,7 +40,7 @@ s += [P("FarmerChat use and satellite signals in Ethiopia", title), P("An intera
 links = [P("<b>Open the tool (no login, runs in any browser)</b>", cell), P(link(TOOL), cell), Spacer(1, 3),
          P("<b>Code and data pipeline (GitHub)</b>", cell), P(link(REPO), cell), Spacer(1, 3),
          P("Raw data, rasters, FarmerChat records and the EDA notebooks are not in the repository.", st("x", fontSize=7.6, leading=9.6, textColor=MUTED))]
-box = Table([[links, qr(TOOL, 0.8 * inch), P("Scan to open<br/>the tool", small)]], colWidths=[W - 1.75 * inch, 1.0 * inch, 0.75 * inch])
+box = Table([[links, [qr(TOOL, 0.68 * inch), Spacer(1, 2), P("Scan: open the tool", st("cap", fontSize=7, leading=8.4, textColor=MUTED, alignment=1))], [qr(REPO, 0.68 * inch), Spacer(1, 2), P("Scan: GitHub repo", st("cap", fontSize=7, leading=8.4, textColor=MUTED, alignment=1))]]], colWidths=[W - 2.1 * inch, 1.05 * inch, 1.05 * inch])
 box.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), PALE), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("BOX", (0, 0), (-1, -1), .6, colors.HexColor("#cddff5")),
                          ("LEFTPADDING", (0, 0), (-1, -1), 8), ("RIGHTPADDING", (0, 0), (-1, -1), 6), ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
 s += [box]
@@ -75,7 +75,7 @@ s += [P("6. EDA of FarmerChat questions: key findings", h2)] + B([
     "<b>Similar questions get similar advice, rarely local.</b> Top 5 assets in India, Nigeria, Ethiopia: irrigation-timing questions get the most consistent answers, broad pest and disease ones the most generic. Answers were more alike within a state than across states in only 7 of 67 problems.",
     "<b>Follow-ups cannot be verified.</b> No session IDs or history in the data. Rules called 73.6% follow-ups; a language model agreed barely beyond chance (kappa 0.005), so do not rely on follow-up labels yet."])
 
-s += [Spacer(1, 3), P("EDA caveats: English-script questions only; text analysis on samples (up to 100,000 per country; 2,000 per asset); categories and answer-similarity notes come from AI models (Qwen, an embedding model), not manual review. FarmerChat data: Digital Green, CC BY 4.0. Other credits: HarvestStat Africa; ERA5-Land (Copernicus C3S).", small)]
+s += [Spacer(1, 3), P("EDA caveats: English-script questions only; text analysis on samples (up to 100,000 per country; 2,000 per asset); categories and similarity notes come from AI models (Qwen, embeddings), not manual review. FarmerChat data: Digital Green, CC BY 4.0.", small)]
 fit = KeepInFrame(W, letter[1] - 0.75 * inch, s, mode="error")
 doc.build([fit])
 print("wrote", OUT)

@@ -14,8 +14,8 @@ BLUE = RGBColor(0x1D, 0x5F, 0xB8); GREY = RGBColor(0x52, 0x51, 0x4E)
 d = Document()
 sec = d.sections[0]
 sec.page_width, sec.page_height = Inches(8.5), Inches(11)
-sec.left_margin = sec.right_margin = Inches(0.6); sec.top_margin = Inches(0.45); sec.bottom_margin = Inches(0.4)
-n = d.styles["Normal"]; n.font.name = "Arial"; n.font.size = Pt(8.5)
+sec.left_margin = sec.right_margin = Inches(0.6); sec.top_margin = Inches(0.4); sec.bottom_margin = Inches(0.35)
+n = d.styles["Normal"]; n.font.name = "Arial"; n.font.size = Pt(7.6)
 n.element.rPr.rFonts.set(qn("w:eastAsia"), "Arial")
 n.paragraph_format.space_after = Pt(0); n.paragraph_format.space_before = Pt(0)
 
@@ -66,39 +66,29 @@ buf = io.BytesIO(); qrcode.make(TOOL, box_size=6, border=1).save(buf); buf.seek(
 c1.paragraphs[0].add_run().add_picture(buf, width=Inches(0.95)); para(c1, "Scan to open the tool", 7.6, GREY)
 
 h2("1. The satellite tool: what it is")
-para(d, "A map that puts **where farmers used FarmerChat** next to **what satellites saw on the land**, so a reader can ask: where the weather turned bad, did high-use areas do better than low-use areas? "
-        "It works at **zone level** (91 admin-2 zones, the finest level FarmerChat usage is recorded at) and **woreda level** (1,082 admin-3 woredas, including the 68 woredas in the experiment: Control, Treatment 1, Treatment 2). "
-        "In woreda view, usage is the parent zone's value; satellite values are computed per woreda.", after=3)
-rows = [("Layer", "What it shows", "Source"),
- ("FarmerChat use", "Questions per 1,000 people, count, share about weather or planting, by month (Oct 2025 to May 2026; 9,123 questions matched to zones)", "FarmerChat dataset (Hugging Face)"),
- ("Crop greenness", "Monthly NDVI on cropland only, and difference from the 2018 to 2024 normal", "MODIS via Planetary Computer; ESA WorldCover"),
- ("Rainfall", "Monthly rain and difference from normal, 2018 to Oct 2026", "CHIRPS v3 (UC Santa Barbara)"),
- ("Rainy-season onset", "Our own estimate of when the rains started, every woreda, 2018 to 2026, vs the 1998 to 2020 median (2026 matches the registry within 3 days for ~80% of its woredas)", "Daily CHIRPS v3"),
- ("Soil moisture", "Monthly, Jan 2024 onward, vs 2018 to 2023 normal (modelled, ~11 km pixels)", "ERA5-Land via Earth Engine")]
-tb = d.add_table(rows=len(rows), cols=3); tb.style = "Table Grid"; tb.autofit = False
-cw = [Inches(1.15), Inches(4.2), Inches(1.95)]
-for i, r in enumerate(rows):
-    for j, txt in enumerate(r):
-        c = tb.rows[i].cells[j]; c.width = cw[j]; c.paragraphs[0].text = ""
-        rr = c.paragraphs[0].add_run(txt); rr.font.size = Pt(8)
-        if i == 0: rr.bold = True; rr.font.color.rgb = RGBColor(255, 255, 255); shade(c, "1D5FB8")
-
-for j, col in enumerate(tb.columns): col.width = cw[j]
-h2("2. How to use it")
-bullets(["Choose a **Layer**, then drag the **month slider** or press Play. Click any area to open its charts (queries, topics, greenness, rainfall, soil moisture, onset by year).",
- "Switch **Zone level** to Admin 3, filter by **Experiment arm**, or use **Find** to jump to one place. **Copy link to this view** shares the exact map you are looking at.",
- "**Study woredas** tab: the 68 experiment woredas ranked by how late the rains started. **Results** tab: tests of usage against season shifts, with 2024 and earlier years as a yardstick."])
-h2("3. What it can and cannot tell you")
-bullets(["**Association only.** Heavy-use zones may differ in roads, phones, income or crops. FarmerChat records cover English-preferring users only, and start in Oct 2025, so there is no before-and-after for the app itself.",
- "**Known gaps, left visible.** No MODIS scenes for Jul to Oct 2025, so greenness is blank for those months and 2025 season markers are missing. Satellite pixels (1 to 5 km) are coarser than many woredas and farms.",
- "**Not yet possible:** showing whether the app improved yields. That needs recent zone yields (Ethiopian Statistics Service) and Digital Green's user-level records and programme start dates."])
-h2("4. EDA of FarmerChat questions: key findings")
-bullets(["**Countries ask different things.** Of 1.13 million questions (Kenya 858,674; India 238,030; Ethiopia 38,114), Ethiopia asks mostly about wheat, maize, coffee and teff; India about chili (27%), rice, wheat; Kenya about maize, cattle, chicken, coffee. One set of answers will not fit all.",
- "**Heavy repetition.** 65% of India's, 34% of Kenya's and 30% of Ethiopia's questions are asked more than once, so improving answers to a few common questions helps many farmers. Part of India's chili data looks like test traffic (Kenya and California places).",
- "**Short questions, long answers.** About 13 words in, about 270 words out. About 1 in 5 questions has no usable crop or animal label, and about 14% are too short or unclear to act on without confirming. 86% of answers do mention the crop or topic asked.",
- "**Similar questions get similar advice, mostly not local.** Across the top 5 assets in India, Nigeria and Ethiopia (2,000-question samples), irrigation and water-timing questions get the most consistent answers; broad pest and disease questions get the most generic ones. Answers were more alike within a state than across states in only 7 of 67 problems with enough data, so advice is rarely tailored to place.",
- "**Follow-ups cannot be verified.** The data has no session IDs or conversation history. Rules called 73.6% of questions follow-ups, and a language model barely agreed with them beyond chance (kappa 0.005), so follow-up labels should not be relied on yet."])
-para(d, "EDA caveats: English-script questions only; text analysis on samples (up to 100,000 per country; 2,000 per asset); category labels and answer-similarity notes come from an AI model (Qwen) and an embedding model, not manual review. "
-        "Credits: FarmerChat (Digital Green, CC BY 4.0); CHIRPS (CHC, UCSB); MODIS; ESA WorldCover; WorldPop; HarvestStat Africa; ERA5-Land (Copernicus C3S).", 7.6, GREY, before=5)
+para(d, "A map that puts **where farmers used FarmerChat** next to **what satellites saw on the land**: where the weather turned bad, did high-use areas do better than low-use areas? Works by **zone** (91 admin-2 zones, the finest level of FarmerChat usage) or **woreda** (1,082 admin-3, incl. the 68 experiment woredas: Control, Treatment 1, Treatment 2). Woredas show their parent zone's usage; satellite values are per woreda.", after=3)
+def grid(rows, widths):
+    tb = d.add_table(rows=len(rows), cols=len(rows[0])); tb.style = "Table Grid"; tb.autofit = False
+    for i, r in enumerate(rows):
+        for j, txt in enumerate(r):
+            c = tb.rows[i].cells[j]; c.width = widths[j]; c.paragraphs[0].text = ""
+            rr = c.paragraphs[0].add_run(txt); rr.font.size = Pt(7.5)
+            if i == 0: rr.bold = True; rr.font.color.rgb = RGBColor(255, 255, 255); shade(c, "1D5FB8")
+    for j, col in enumerate(tb.columns): col.width = widths[j]
+SRC = [('Source', 'Feature we use', 'How it helps', 'In tool'), ('FarmerChat (Hugging Face)', 'Questions per zone and month; share about weather, planting, pests, fertilizer (Oct 2025 to May 2026; 9,123 matched to zones)', 'Shows where and when farmers sought advice: the usage side of every comparison', 'Yes'), ('CHIRPS v3 rainfall (UC Santa Barbara)', 'Monthly and daily rain per woreda (~5 km), 1998 to Oct 2026', 'Rain vs normal; our own rains-start (onset) date. Lets us separate a dry year from a real change in farming', 'Yes'), ('MODIS NDVI (Planetary Computer) + ESA WorldCover', '16-day greenness, cropland pixels only, 2018 to Oct 2026', 'Crop condition, green-up date, peak greenness, season length', 'Yes'), ('WorldPop; admin boundaries', 'Population; admin-2 and admin-3 codes', 'Fair usage rates (per 1,000 people) and one key to join every source', 'Yes'), ('HarvestStat Africa', 'Zone yields and crop area, 2003 to 2021', 'Checks greenness against real yields (a weak match) and compares crops grown with crops asked about', 'Results tab'), ('Google Earth Engine', 'Soil moisture, plus extra rainfall, soil and imagery datasets (see section 3)', 'Independent data to test our own estimates; no large downloads', 'Soil moisture')]
+EE = [('Earth Engine dataset', 'What we took', 'Status'), ('ERA5-Land (ECMWF model)', 'Soil moisture, top 7 cm, monthly, every woreda and zone (area-weighted)', 'In the tool: map layers and panel chart'), ('CHIRPS v2 daily; NASA IMERG; JAXA GSMaP; ERA5-Land daily', 'Daily rain per woreda, 2026, to re-run our onset rule on independent sources', 'Built and compared with the registry; kept out of the menu (2026 only)'), ('iSDAsoil Africa (30 m)', 'Clay, sand, pH, organic carbon, nitrogen per woreda', 'Built; kept out of the menu'), ('Sentinel-2 (10 m)', 'Finer greenness for the 68 study woredas, where 1 km MODIS blurs small areas', 'Tested only')]
+h2("2. Data sources: features we use and how they help")
+grid(SRC, [Inches(1.3), Inches(2.4), Inches(2.6), Inches(0.9)])
+h2("3. Google Earth Engine, in this tool")
+para(d, "Google's online library of satellite and climate data. The analysis runs on Google's servers and we download only one number per woreda, not huge image files. It needs a Google sign-in and a Cloud project; ours is on the free non-commercial research tier (research and teaching only, monthly quota).", after=3)
+grid(EE, [Inches(1.75), Inches(3.0), Inches(2.45)])
+para(d, "**Why it helps:** many woredas are only a few km across, so Earth Engine's finer, independent data let us check our CHIRPS-based onset dates and add soil context. **Limit:** ERA5-Land is a ~11 km weather model, so neighbouring woredas can share a value. Sources are shown side by side, never blended.", before=3)
+h2("4. How to use it")
+bullets(['Pick a **Layer**, drag the **month slider** or press Play, and click any area for its charts. Switch **Zone level** to Admin 3, filter by **Experiment arm**, or **Find** a place; **Copy link to this view** shares your exact map.', '**Study woredas** tab ranks the 68 experiment woredas by how late the rains started. **Results** tab tests usage against season shifts, with 2024 and earlier years as a yardstick.'])
+h2("5. What it can and cannot tell you")
+bullets(['**Association only.** Heavy-use zones may differ in roads, phones, income or crops; FarmerChat records cover English-preferring users and start Oct 2025, so there is no before-and-after for the app.', '**Gaps left visible.** No MODIS scenes Jul to Oct 2025 (greenness blank, no 2025 season markers). Satellite pixels (1 to 5 km) are coarser than many woredas and farms.', '**Not yet possible:** showing the app improved yields. That needs recent zone yields (Ethiopian Statistics Service) and Digital Green user-level records and programme start dates.'])
+h2("6. EDA of FarmerChat questions: key findings")
+bullets(['**Countries ask different things.** Of 1.13 million questions (Kenya 858,674; India 238,030; Ethiopia 38,114): Ethiopia asks about wheat, maize, coffee, teff; India chili (27%), rice, wheat; Kenya maize, cattle, chicken, coffee.', "**Heavy repetition.** 65% of India's, 34% of Kenya's, 30% of Ethiopia's questions are asked more than once, so fixing a few common answers helps many farmers. Some India chili data looks like test traffic.", '**Short questions, long answers.** ~13 words in, ~270 out. About 1 in 5 questions has no usable crop or animal label; ~14% are too short or unclear to act on unconfirmed. 86% of answers mention the crop or topic asked.', '**Similar questions get similar advice, rarely local.** Top 5 assets in India, Nigeria, Ethiopia: irrigation-timing questions get the most consistent answers, broad pest and disease ones the most generic. Answers were more alike within a state than across states in only 7 of 67 problems.', '**Follow-ups cannot be verified.** No session IDs or history in the data. Rules called 73.6% follow-ups; a language model agreed barely beyond chance (kappa 0.005), so do not rely on follow-up labels yet.'])
+para(d, "EDA caveats: English-script questions only; text analysis on samples (up to 100,000 per country; 2,000 per asset); categories and answer-similarity notes come from AI models (Qwen, an embedding model), not manual review. FarmerChat data: Digital Green, CC BY 4.0. Other credits: HarvestStat Africa; ERA5-Land (Copernicus C3S).", 7.2, GREY, before=4)
 d.core_properties.title = "FarmerChat and satellite signals in Ethiopia: tool and EDA handout"
 d.save(OUT); print("wrote", OUT)

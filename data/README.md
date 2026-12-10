@@ -22,4 +22,6 @@ Each file is made by the script named in the last column (`pipeline/`); re-runni
 | `zones_admin2.geojson`, `zones_admin3*.geojson/gpkg` | Zone and woreda boundaries | OCHA COD admin boundaries (see `../boundaries/`) | 10 |
 | `tool_data*.json`, `compare.json` | Packaged inputs baked into the tool | Built from the above | 12, 18 |
 
-The onset-by-year table (`onset_years_adm3.csv`) is added once the 1998 to 2020 baseline is complete.
+| `onset_years_adm3.csv`, `onset_years_tool.json` | Our onset day-of-year per woreda for 2018 to 2026, and the normal (median onset 2018-2023, needs 4 of 6 years, stored rounded down) | CHIRPS v3 daily (rule: first day from 15 May with at least 20 mm in 3 days and no 7-day dry spell in the next 21 days) | 25 (`--baseline 2018-2023`) |
+
+The normal is a 6-year median (2018-2023) because the 1998-2017 download from data.chc.ucsb.edu could not be completed (server unreachable on 10 Dec 2026). Rerun `python3 pipeline/25_onset_years.py` (default baseline 1998-2020) when it is reachable. Day numbers are counted in a non-leap year.

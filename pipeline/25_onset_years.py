@@ -5,13 +5,16 @@ Same data and rule as step 16 (which only did the 343 registry woredas for 2026)
   - woreda value = mean of the 0.05 degree pixels it touches (same method as 10_admin3_zones.py), pixel under an interior point for tiny woredas,
   - onset = from 15 May, the first day that starts >= 20 mm over 3 days with no 7-day dry spell (days under 1 mm) in the next 21 days.
 Onset is stored as a day number counted in a non-leap year (a 12 June onset is the same number in 2020 and 2021), so years can be compared.
-"Normal" = the median onset over 1998-2020 (23 years; CHIRPS v3 daily "sat" starts in 1998, and the older "rnl" flavour is a different product, so it is not mixed in).
-A woreda needs an onset in at least 15 of those 23 years to get a normal. Years shown in the tool: 2018 to 2026.
+"Normal" = the median onset over a baseline period, set with --baseline START-END (default 1998-2020, 23 years; CHIRPS v3 daily "sat" starts in 1998,
+and the older "rnl" flavour is a different product, so it is not mixed in). A woreda needs an onset in at least 65% of the baseline years (15 of 23, or 4 of 6)
+to get a normal. The normal is stored rounded down to a whole day. Years shown in the tool: 2018 to 2026.
+The tool is currently built with --baseline 2018-2023 (6 years) because the 1998-2017 download from data.chc.ucsb.edu could not be completed (server unreachable, 10 Dec 2026).
+A 6-year normal is weak: it includes two late years (2021, 2022). Rerun without --baseline once the server is reachable to get the 23-year normal.
 
 Only the 2026 estimate has been checked against the registry (it matches within 3 days for about 80% of the registry woredas); the rule is
 applied unchanged to the other years. Each year is cached in data/chirps_v3_daily_<year>_adm3.csv; a day that cannot be downloaded stops the run.
 
-    python3 pipeline/25_onset_years.py [--refresh]
+    python3 pipeline/25_onset_years.py [--refresh] [--baseline 2018-2023]
 Writes data/onset_years_adm3.csv and data/onset_years_tool.json.
 """
 import datetime as dt, importlib.util, json, os, socket, sys, time
@@ -21,7 +24,9 @@ from rasterio import features
 from rasterio.windows import from_bounds, transform as wtransform
 ROOT = "/Users/akshajchandwani/BIKE SHOP/Sat"; D = f"{ROOT}/data"
 sp = importlib.util.spec_from_file_location("m", f"{ROOT}/pipeline/16_onset_chirps.py"); m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)
-YEARS = list(range(1998, 2027)); SHOW = list(range(2018, 2027)); BASE = list(range(1998, 2021)); NDAYS = 169                                   # 15 Apr .. 30 Sep
+_b = next((a.split("=")[1] if "=" in a else sys.argv[sys.argv.index(a) + 1] for a in sys.argv if a.startswith("--baseline")), "1998-2020")
+B0, B1 = (int(v) for v in _b.split("-")); BASE = list(range(B0, B1 + 1)); MINY = -(-65 * len(BASE) // 100)   # ceil(65% of the baseline years)
+YEARS = list(range(min(B0, 2018), 2027)); SHOW = list(range(2018, 2027)); NDAYS = 169                                   # 15 Apr .. 30 Sep
 url = lambda d: f"https://data.chc.ucsb.edu/products/CHIRPS/v3.0/daily/final/sat/{d.year}/chirps-v3.0.sat.{d:%Y.%m.%d}.tif"
 days_of = lambda y: [dt.date(y, 4, 15) + dt.timedelta(i) for i in range(NDAYS)]
 S_IDX = m.date_idx(5, 15)                                                       # index of 15 May in the 169-day window
@@ -89,15 +94,15 @@ def main():
     done = [y for y in YEARS if y in tabs]; print(f"years available: {len(done)} of {len(YEARS)}; baseline years available: {len([y for y in BASE if y in tabs])} of {len(BASE)}", flush=True)
     res = pd.DataFrame({y: pd.Series({p: m.onset_doy(tabs[y].loc[p].values, S_IDX, 20, 3, (7, 21)) for p in g.adm3_pcode}) for y in done})
     base = res[[y for y in BASE if y in res.columns]]
-    res["normal_1998_2020"] = np.where(base.notna().sum(axis=1) >= 15, base.median(axis=1), np.nan)
+    NAME = f"normal_{B0}_{B1}"; res[NAME] = np.where(base.notna().sum(axis=1) >= MINY, base.median(axis=1), np.nan)
     res.index.name = "adm3_pcode"; res.to_csv(f"{D}/onset_years_adm3.csv")
-    out = {"years": SHOW, "normal": "1998-2020", "w": {p: dict(y=[None if pd.isna(res.at[p, y]) else int(res.at[p, y]) for y in SHOW],
-                                          n=None if pd.isna(res.at[p, "normal_1998_2020"]) else int(res.at[p, "normal_1998_2020"])) for p in res.index}}
+    out = {"years": SHOW, "normal": f"{B0}-{B1}", "min_years": MINY, "w": {p: dict(y=[None if pd.isna(res.at[p, y]) else int(res.at[p, y]) for y in SHOW],
+                                          n=None if pd.isna(res.at[p, NAME]) else int(res.at[p, NAME])) for p in res.index}}
     json.dump(out, open(f"{D}/onset_years_tool.json", "w"), separators=(",", ":"))
     fd = lambda v: (pd.Timestamp("2026-01-01") + pd.Timedelta(days=int(v) - 1)).strftime("%d %b")
     print("\nper year: woredas with an onset found | median onset date across woredas")
     for y in done: print(f"  {y}: {res[y].notna().sum():4d} of {len(res)} | {fd(res[y].median())}")
-    print(f"normal (1998-2020 median) available for {int(res.normal_1998_2020.notna().sum())} woredas")
+    print(f"normal ({B0}-{B1} median, needs {MINY} of {len(BASE)} years) available for {int(res[NAME].notna().sum())} woredas")
 
 
 if __name__ == "__main__":

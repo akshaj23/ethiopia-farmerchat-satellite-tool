@@ -10,6 +10,5 @@ __pycache__/
 !/data/
 /data/log_*.txt
 /data/ndvi_16day_backup.csv
-/data/onset_years_*
 !/boundaries/
 !/eda/

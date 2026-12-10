@@ -66,6 +66,10 @@ button:focus-visible,select:focus-visible,input:focus-visible,.zone:focus-visibl
 #copylink,#about{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit;color:var(--ink2)}
 footer{border-top:1px solid var(--line);padding:6px 20px;font-size:12px;color:var(--muted);background:var(--panel)}footer a{color:var(--blue)}
 @media(max-width:900px){main{grid-template-columns:1fr;height:auto}#mapwrap{height:60vh}aside{border-left:0;border-top:1px solid var(--line)}.grid2{grid-template-columns:1fr}}
+details.method summary{cursor:pointer}details.method p{margin:6px 0;line-height:1.45}
+#srcpop{position:fixed;display:none;z-index:20;max-width:380px;background:#fff;color:#111;border:1px solid #9a9892;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.22);padding:10px 12px;font-size:12px;line-height:1.45}
+#srcpop h4{margin:0 0 4px;font-size:13px}#srcpop dt{font-weight:700;margin-top:6px;color:#1d5fb8}#srcpop dd{margin:0}#srcpop .x{position:absolute;top:4px;right:8px;cursor:pointer;color:#52514e;font-size:15px}
+.chart td,.chart th,.kpi,#otable td,#otable th,#rtable td,#rtable th,#cropcmp td,#cropcmp th,.chart h3,.meta{cursor:help}.chart td:hover,.kpi:hover,#otable td:not(.nm):hover,#rtable td:hover,#cropcmp td:hover{background:#eef4fc}
 </style></head>
 <body>
 <header>
@@ -74,7 +78,7 @@ footer{border-top:1px solid var(--line);padding:6px 20px;font-size:12px;color:va
   <div class="tabs"><button id="about" title="Show the short guide">How to use</button><button id="t1" class="on">Map</button><button id="t3">Study woredas</button><button id="t2">Results</button></div>
 </header>
 <div id="intro" role="region" aria-label="How to use this tool"><div><b>What this shows.</b> Where Ethiopian farmers used the FarmerChat advice app, next to what satellites saw on the land (crop greenness, rainfall, soil moisture, start of the rains).
-<ol><li>Pick a <b>Layer</b> and drag the <b>month slider</b> (or press Play) to watch the map change.</li><li>Click a zone to open its charts. Switch <b>Zone level</b> to Admin 3 for the 1,082 woredas and the 68 experiment woredas.</li><li>The <b>Study woredas</b> tab ranks the experiment woredas by how late the rains started; <b>Results</b> tests usage against season shifts.</li></ol>
+<ol><li>Pick a <b>Layer</b> and drag the <b>month slider</b> (or press Play) to watch the map change.</li><li>Click a zone to open its charts. Switch <b>Zone level</b> to Admin 3 for the 1,082 woredas and the 68 experiment woredas.</li><li>The <b>Study woredas</b> tab ranks the experiment woredas by how late the rains started; <b>Results</b> tests usage against season shifts.</li><li>Click any number, table heading or chart to see its <b>source, formula and script</b>.</li></ol>
 <span class="hint">These are associations, not proof that FarmerChat caused any change. Read the notes under Results before drawing conclusions.</span></div><button id="introx">Got it</button></div>
 <div class="controls" id="ctl">
   <label>Zone level
@@ -108,7 +112,7 @@ footer{border-top:1px solid var(--line);padding:6px 20px;font-size:12px;color:va
       </optgroup>
       <optgroup label="Rainy-season onset (our estimate, admin 3)">
         <option value="onset_v3">Onset date: our estimate (CHIRPS v3), by year</option>
-        <option value="onset_v3_dev">Our onset vs 1998–2020 normal (days), by year</option>
+        <option value="onset_v3_dev">Our onset vs 2018–2023 normal (days), by year</option>
       </optgroup>
       <optgroup label="Soil moisture, every month (Earth Engine)">
         <option value="sm_anom">Soil moisture vs 2018–23 normal (by month)</option>
@@ -134,8 +138,9 @@ footer{border-top:1px solid var(--line);padding:6px 20px;font-size:12px;color:va
 </main>
 <div id="onsettab" style="display:none;padding:16px 20px">
   <h2 style="margin:0 0 4px">Study woredas: when the rains started, 2024 to 2026</h2>
-  <div class="note" style="margin-bottom:10px">The 68 woredas in the experiment, with our own estimate of the onset of the rains in 2024, 2025 and 2026 from daily CHIRPS v3 rainfall. <b>Normal</b> is each woreda's median onset for 1998 to 2020 (23 years). <b>Vs normal</b> is the onset date minus the normal in days: a positive number means the rains started later than normal. Ranked by 2026, latest first. Click a heading to re-sort, or a row to open that woreda on the map. Woredas where the rule found no onset are listed last.</div>
+  <div class="note" style="margin-bottom:10px">The 68 woredas in the experiment, with our own estimate of the onset of the rains in 2024, 2025 and 2026 from daily CHIRPS v3 rainfall. <b>Normal</b> is each woreda's median onset for 2018 to 2023 (6 years; a short baseline that includes two late years, 2021 and 2022, so read "vs normal" as "vs 2018–2023"). <b>Vs normal</b> is the onset date minus the normal in days: a positive number means the rains started later than normal. Ranked by 2026, latest first. Click a heading to re-sort, or a row to open that woreda on the map. Woredas where the rule found no onset are listed last.</div>
   <div class="note" id="agree" style="margin-bottom:10px"></div>
+  <div class="note" id="method" style="margin-bottom:10px"></div>
   <label style="font-size:12px;color:var(--ink2)">Experiment arm <select id="tarm"><option value="all">All arms</option><option>Control</option><option>Treatment 1</option><option>Treatment 2</option></select></label>
   <span class="hint" id="tcount" style="margin-left:10px"></span>
   <table id="otable" style="margin-top:10px"></table>
@@ -159,7 +164,7 @@ footer{border-top:1px solid var(--line);padding:6px 20px;font-size:12px;color:va
   <div class="note" id="caveats"></div>
 </div>
 <footer>Code, data pipeline and notes: <a href="https://github.com/akshaj23/ethiopia-farmerchat-satellite-tool" target="_blank" rel="noopener">github.com/akshaj23/ethiopia-farmerchat-satellite-tool</a> · Associations only, not proof of cause · Data credits are at the bottom of the Results tab</footer>
-<div id="tip"></div>
+<div id="tip"></div><div id="srcpop" role="dialog" aria-label="Where this number comes from"></div>
 <script>
 const DATA=/*DATA*/null;
 const GEO=/*GEO*/null;
@@ -211,11 +216,11 @@ const LAYERS={
  onset_v3:{label:'Onset date: our estimate (CHIRPS v3 daily), year on slider',seq:SEQ.aqua,year:true,w3:true,fmt:fdoy,dom:[135,235],
   get:(z,i)=>z.oy?z.oy.y[ONSETY.years.indexOf(yearOf(i))]:null,
   note:'Our own estimate from daily CHIRPS v3 rainfall, for the year shown on the slider (2024 to 2026; 2018 to 2023 are in each woreda\'s panel): '+COMPARE.meta.rule+'. Available for every woreda where the rule finds an onset. Only 2026 was checked against the registry (within 3 days for about 80% of its woredas); the rule is applied unchanged to the other years.'},
- onset_v3_dev:{label:'Our onset vs 1998–2020 normal (days), year on slider',div:true,year:true,w3:true,shiftlab:['earlier','later'],fmt:dayfmt,dom:[-40,40],
+ onset_v3_dev:{label:'Our onset vs 2018–2023 normal (days), year on slider',div:true,year:true,w3:true,shiftlab:['earlier','later'],fmt:dayfmt,dom:[-40,40],
   get:(z,i)=>{const o=z.oy;if(!o||o.n==null)return null;const v=o.y[ONSETY.years.indexOf(yearOf(i))];return v==null?null:v-o.n},
-  note:'Our onset date for the year on the slider minus the woreda\'s own normal (median onset 1998 to 2020). Positive = later than normal. Grey = no onset found or no normal.'},
- onset_v3_normal:{label:'Typical onset, 1998–2020 median (our estimate)',seq:SEQ.aqua,static:true,w3:true,fmt:fdoy,dom:[135,235],get:z=>z.oy&&z.oy.n!=null?z.oy.n:null,
-  note:'The median of our yearly onset estimates for 1998 to 2020, needing an onset in at least 15 of those 23 years. This is the normal the other onset-by-year layers compare against.'},
+  note:'Our onset date for the year on the slider minus the woreda\'s own normal (median onset 2018 to 2023). Positive = later than normal. Grey = no onset found or no normal.'},
+ onset_v3_normal:{label:'Typical onset, 2018–2023 median (our estimate)',seq:SEQ.aqua,static:true,w3:true,fmt:fdoy,dom:[135,235],get:z=>z.oy&&z.oy.n!=null?z.oy.n:null,
+  note:'The median of our yearly onset estimates for 2018 to 2023, needing an onset in at least 4 of those 6 years. This is the normal the other onset-by-year layers compare against.'},
  onset_ee:{label:'Onset date: Earth Engine (CHIRPS v2 daily)',seq:SEQ.aqua,static:true,w3:true,fmt:fdoy,dom:[135,235],get:z=>z.cmp&&z.cmp.ee!=null?z.cmp.ee:null,
   note:'The same rule applied to daily CHIRPS v2 rainfall from Google Earth Engine (v3 is not in Earth Engine). Available for 342 woredas. The month slider does not change this layer.'},
  onset_diff:{label:'Our estimate minus registry onset (days)',div:true,static:true,w3:true,shiftlab:['ours earlier','ours later'],fmt:dayfmt,dom:[-20,20],
@@ -263,7 +268,7 @@ const LAYERS={
     note:'This source\'s onset date minus the registry onset date. Pale = they agree. Grey = one of them is missing. '+caveat+' Each source is shown on its own: nothing is averaged across sources.'}});
 // the slider label for layers the slider does not move: say what period the layer is about, never a misleading month
 const WHEN={onset:'2026 season',onset_dev:'2026 season',onset_diff:'2026 season',onset_ee:'2026 season',onset_ee_diff:'2026 season',shift_green:'2026 season',shift_len:'2026 season',shift_peak:'2026 season',
-  tier:'Oct 2025–May 2026',crop_dom:'2016–2021',clay:'no date',ph:'no date',soc:'no date',onset_v3_normal:'1998–2020'};
+  tier:'Oct 2025–May 2026',crop_dom:'2016–2021',clay:'no date',ph:'no date',soc:'no date',onset_v3_normal:'2018–2023'};
 Object.keys(LAYERS).forEach(k=>{const L=LAYERS[k];L.when=WHEN[k]||(/^crop_/.test(k)?'2016–2021':/^onset_(im|gs|gr|er)/.test(k)?'2026 season':L.when)});
 // RETIRED layers: no data for both 2025 and 2026, so they are out of the menu. The definitions stay: add the <option> back to restore one.
 const RETIRED=["shift_green", "shift_len", "shift_peak", "onset", "onset_dev", "crop_dom", "crop_teff", "crop_maize", "crop_wheat", "crop_sorghum", "crop_barley", "crop_coffee", "onset_v3_normal", "onset_diff", "onset_ee", "onset_ee_diff", "onset_im", "onset_im_diff", "onset_gs", "onset_gs_diff", "onset_gr", "onset_gr_diff", "onset_er", "onset_er_diff", "clay", "ph", "soc"];
@@ -408,9 +413,22 @@ function cropBlock(z){
   if(!a)return`<div class="chart"><h3>Crops farmers ask about</h3><div class="hint">Not enough FarmerChat queries with a recorded location in ${esc(z.region)} to show which crops farmers ask about.</div></div>`;
   const asked=Object.entries(a.m).sort((x,y)=>y[1]-x[1]).slice(0,6).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${pc(v)}</td></tr>`).join('');
   return`<div class="chart"><h3>Crops farmers ask about, ${esc(z.region)}</h3><table><tr><th>Crop (${a.c.toLocaleString()} crop queries)</th><th>Of crop queries</th></tr>${asked}</table><div class="hint" style="margin-top:6px">FarmerChat queries Aug 2024 to Jun 2026 that name the crop, by region (a query can name several crops; English words only; about half the queries have no region and are left out here).</div></div>`}
+
+function onsetMethod(open){
+  const n=ONSETY.normal_years||'2018–2023';
+  return`<details class="method"${open?' open':''}><summary><b>How the onset date and the "normal" are calculated</b></summary>
+  <p><b>Data source.</b> Daily rainfall <b>CHIRPS v3.0</b> (final, "sat" version), Climate Hazards Center, UC Santa Barbara: 0.05° pixels (about 5 km), downloaded from data.chc.ucsb.edu/products/CHIRPS/v3.0/daily/final/sat/ for 15 April to 30 September of every year 2018 to 2026. A woreda's daily rain is the mean of the pixels it touches (boundaries: OCHA admin-3, 1,082 woredas). A woreda smaller than a pixel takes the pixel under its centre.</p>
+  <p><b>Onset formula.</b> Let r(d) be the woreda's rain on day d, in mm. The onset is the <b>first day d on or after 15 May</b> for which both hold:<br>
+  &nbsp;&nbsp;(1) r(d) + r(d+1) + r(d+2) ≥ 20 mm &nbsp;(at least 20 mm in 3 days), and<br>
+  &nbsp;&nbsp;(2) in the 21 days after those 3 days, there is no run of 7 or more days in a row with r &lt; 1 mm &nbsp;(no 7-day dry spell).<br>
+  If no day up to 30 September qualifies, no onset is shown.</p>
+  <p><b>Where the rule comes from.</b> The registry does not publish its rule, so we tried 144 combinations (start date 15 Apr, 1 May or 15 May; 15 to 30 mm; 1, 2, 3 or 5 days; no dry-spell check, 7 days in 21, or 10 days in 30) on the registry's 2026 dates and kept the one that matched best: on average 5.6 days apart, 79% within 3 days. Only 2026 can be checked; the same rule is applied unchanged to every other year.</p>
+  <p><b>Normal and "vs normal".</b> Normal = the <b>median onset of ${n}</b> (6 years), for woredas with an onset in at least 4 of those 6 years. <b>Vs normal (days)</b> = onset date minus normal date, counted in days; positive = later than normal. Dates are compared as day numbers in a non-leap year.</p>
+  <p><b>Limit of this normal.</b> It covers only six years, and two of them (2021 and 2022) were late, so it may differ from a long-term normal. Read "vs normal" as "vs 2018–2023". The normal is stored rounded down to a whole day. A 1998–2020 normal (23 years) is planned once the rainfall archive can be downloaded.</p>
+  </details>`}
 function onsetYearsBlock(z){const o=z.oy;if(!o)return'';
   const rows=ONSETY.years.map((y,k)=>{const v=o.y[k];return`<tr><td>${y}</td><td>${v==null?'no onset found':fdoy(v)}</td><td>${v==null||o.n==null?'–':dayfmt(v-o.n)}</td></tr>`}).join('');
-  return`<div class="chart"><h3>Onset by year (our CHIRPS v3 estimate)</h3><table><tr><th>Year</th><th>Onset</th><th>Vs 1998–2020 normal</th></tr>${rows}</table><div class="hint" style="margin-top:6px">Normal (median 1998–2020): ${o.n==null?'not available':fdoy(o.n)}. The same rule is used every year; only 2026 was checked against the registry.</div></div>`}
+  return`<div class="chart"><h3>Onset by year (our CHIRPS v3 estimate)</h3><table><tr><th>Year</th><th>Onset</th><th>Vs 2018–2023 normal</th></tr>${rows}</table><div class="hint" style="margin-top:6px">Normal (median 2018–2023): ${o.n==null?'not available':fdoy(o.n)}. The same rule is used every year; only 2026 was checked against the registry.</div><div class="hint" style="margin-top:4px"><b>Formula:</b> first day from 15 May with at least 20 mm of rain in 3 days and no 7-day dry spell (days under 1 mm) in the next 21 days. <b>Source:</b> CHIRPS v3 daily rainfall (UC Santa Barbara), mean over the woreda; normal = median of 2018–2023. Full method: Study woredas tab or the notes on the Results tab.</div></div>`}
 function cmpBlock(z){const c=z.cmp;
   if(!c)return level===3?'<div class="chart"><h3>Our estimates and soil (Earth Engine)</h3><div class="hint">Not processed for this woreda: only the 343 woredas in the onset registry were.</div></div>':'';
   const o=z.onset,f=v=>v==null?'–':fdoy(v),dd=(a,b)=>a==null||b==null?'–':(a-b>0?'+':'')+(a-b);
@@ -424,7 +442,7 @@ function onsetBlock(z){const o=z.onset;if(!o&&level===3)return'<div class="chart
   return`<div class="chart"><h3>Rainy-season onset 2026 (CHIRPS)</h3><table><tr><th>2026 onset</th><th>Normal (median)</th><th>Usual range (p10–p90)</th></tr><tr><td><b>${fdoy(o.d)}</b></td><td>${o.m==null?'–':fdoy(o.m)}</td><td>${o.p10==null?'–':fdoy(o.p10)+' – '+fdoy(o.p90)}</td></tr></table><div class="hint" style="margin-top:6px">${o.m==null||o.d===o.m?(o.m==null?'':'On the median · '):Math.abs(o.d-o.m)+(Math.abs(o.d-o.m)===1?' day ':' days ')+(o.d>o.m?'later':'earlier')+' than the median · '}${st}. Source: onset.csv.xlsx, sync ${ONSET.sync}.</div></div>`}
 function panel(){
   const z=byCode[sel];if(!z)return;const side=document.getElementById('side');
-  side.innerHTML=`<h2>${z.name}</h2><div class="meta">${z.inherited?z.parentName+' zone · ':''}${z.region} · ${z.pop.toLocaleString()} people · ${z.area.toLocaleString()} km²${z.armDetail?' · '+z.armDetail:''}${z.documented?' · region named in Digital Green documents':''}${z.urban?' · urban, excluded from tests':''}${!z.analysed&&!z.urban?' · fewer than 30 queries, excluded from tests':''}${z.inherited&&z.area<25?' · smaller than a 1 km satellite cell: values are those of the surrounding cell':''}</div>
+  side.innerHTML=`<h2>${z.name}</h2><div class="hint" style="margin:0 0 6px">Click any number, table or chart below to see where it comes from.</div><div class="meta">${z.inherited?z.parentName+' zone · ':''}${z.region} · ${z.pop.toLocaleString()} people · ${z.area.toLocaleString()} km²${z.armDetail?' · '+z.armDetail:''}${z.documented?' · region named in Digital Green documents':''}${z.urban?' · urban, excluded from tests':''}${!z.analysed&&!z.urban?' · fewer than 30 queries, excluded from tests':''}${z.inherited&&z.area<25?' · smaller than a 1 km satellite cell: values are those of the surrounding cell':''}</div>
   <div class="kpis"><div class="kpi"><b>${z.queries_total}</b><span>FarmerChat queries, Oct 25 – May 26${z.inherited?' (parent zone)':''}</span></div>
   <div class="kpi"><b>${TIERNAME[z.tier]?z.tier:'–'}</b><span>usage group${z.inherited?' (parent zone)':''}</span></div><div class="kpi"><b>${z.wp_share==null?'–':Math.round(z.wp_share*100)+'%'}</b><span>about weather or planting</span></div></div>
   <div class="chart"><h3>Queries per month${z.inherited?' (parent zone: '+z.parentName+')':''}</h3>${spark(z.q,'#2a78d6','bar',v=>v+' queries')}</div>
@@ -506,13 +524,60 @@ document.getElementById('caveats').innerHTML=`<ul style="margin:0;padding-left:1
 <li>FarmerChat records only cover English-preferring users, so they reflect a small and probably better-connected part of the farming population.</li>
 <li>The satellite reads about 1 km pixels weighted to cropland. Many Ethiopian plots are far smaller than that, so zone averages are the only reliable level.</li>
 <li>Admin 3 (woreda) view: satellite and rainfall are computed per woreda, but FarmerChat records are only matched to admin-2 zones, so woredas show their parent zone's usage. The usage-versus-satellite tests on the Results tab stay at admin 2. Many woredas are only a few km across, so neighbouring woredas can share the same 1 km (NDVI) or 5 km (rainfall) cell and look alike.</li>
-<li>Rainy-season onset (the two onset layers, the onset-by-year table in each woreda's panel and the Study woredas tab): our own estimate from daily CHIRPS v3 rainfall, using this rule: ${COMPARE.meta.rule}. The registry's own rule is not published. Ours matches the registry's 2026 dates within 3 days for about 80% of its woredas (Oromia and Amhara only), but 2026 is the only year it can be checked, so treat the other years as estimates. The normal is the median onset for 1998 to 2020.</li>
+<li>Rainy-season onset (the two onset layers, the onset-by-year table in each woreda's panel and the Study woredas tab): our own estimate from daily CHIRPS v3.0 rainfall (Climate Hazards Center, UC Santa Barbara, 0.05° pixels, mean over each woreda, 2018 to 2026; data.chc.ucsb.edu), using this rule: ${COMPARE.meta.rule}. Formula: onset = first day d from 15 May with rain(d)+rain(d+1)+rain(d+2) ≥ 20 mm and no run of 7 days under 1 mm in the following 21 days. The registry's own rule is not published. Ours matches the registry's 2026 dates within 3 days for about 80% of its woredas (Oromia and Amhara only), but 2026 is the only year it can be checked, so treat the other years as estimates. The normal is the median onset for 2018 to 2023, only six years (two of them, 2021 and 2022, were late), so it is a weak yardstick; a 1998 to 2020 normal is planned.</li>
 <li>Soil moisture is modelled, not measured (ERA5-Land weather-model reanalysis, pixels about 11 km wide, so neighbouring areas can share a value). It is shown for every month from January 2024 against the 2018 to 2023 average of the same month, for every woreda and zone. Contains modified Copernicus Climate Change Service information.</li>
 <li>Crops asked about are English keywords in FarmerChat queries from the public Hugging Face file, which has a region but no zone, and about half the Ethiopian queries have no region at all. The comparison with crops grown on this page uses HarvestStat's official 2016 to 2021 area figures, so it describes the usual cropping mix, not 2024 to 2026. Farmers who use FarmerChat are not a sample of all farmers, and a mention does not mean the farmer grows the crop.</li>
 <li>Data sources and credit: FarmerChat queries, DigiGreen/farmerchat-queries-large on Hugging Face (CC BY 4.0); crop statistics on this page, HarvestStat Africa (Lee et al. 2025, Scientific Data, https://doi.org/10.1038/s41597-025-05001-z); soil moisture, ERA5-Land (Copernicus Climate Change Service) via Google Earth Engine; rainfall, CHIRPS (Climate Hazards Center, UC Santa Barbara); greenness, MODIS; cropland weighting, ESA WorldCover; population, WorldPop.</li>
 <li>Gap in the greenness data: the MODIS archive this tool reads (Microsoft Planetary Computer) has no scenes from 26 June to mid-November 2025, so NDVI is blank for July to October 2025, November 2025 rests on two scenes instead of about four, and 2025 has no season markers. There is also a short gap in late November and December 2022, inside the 2018 to 2024 normal. We have not filled either gap: on the map the months are blank with a note, and the slider marks them with a hatched bar.</li>
 <li>Main-season (Meher) markers come from the 16-day NDVI curve: green-up is when greenness reaches halfway between its early-season low and its peak. Zones without a clear single season are left blank.</li>
 <li>If the 2026 link is no stronger than the 2019–24 yardstick and the 2024 comparison, there is no evidence yet of an effect of FarmerChat.</li><li>The satellite series combines MODIS Terra and Aqua scenes.</li><li>Usage groups come from who used the chat app. They are not an official list of Digital Green programme districts.</li></ul>`;
+
+// ---- click any number, heading or chart: where does it come from? ----
+const CH='CHIRPS v3.0 daily rainfall (Climate Hazards Center, UC Santa Barbara; 0.05° pixels, about 5 km), mean over the woreda.';
+const SRC=[
+ {k:/onset by year/,t:'Onset by year (our estimate)',s:CH+' Boundaries: OCHA admin-3.',f:'Onset = first day d from 15 May with rain(d)+rain(d+1)+rain(d+2) ≥ 20 mm and no run of 7 days under 1 mm in the following 21 days. Normal = median onset of 2018–2023 (needs an onset in ≥4 of 6 years). Vs normal = onset day − normal day (+ = later).',w:'pipeline/25_onset_years.py (rule in pipeline/16_onset_chirps.py); daily rain in data/chirps_v3_daily_<year>_adm3.csv',c:[[/^year/,'Rainy-season year; rain read for 15 April to 30 September.'],[/^onset/,'Date the rule is first met. "No onset found" = never met by 30 September.'],[/vs/,'Onset date minus the woreda\'s own normal, in days. Positive = rains started later than normal.']]},
+ {k:/rainy-season onset 2026/,t:'Registry onset, 2026',s:'Project onset registry (onset.csv.xlsx, sheet latest_raw): CHIRPS-based onset date and CHIRPS climatology.',f:'Its rule is not published; ours was fitted to it (see "Onset by year"). Normal = registry\'s CHIRPS climatology median; usual range = its 10th (early) to 90th (late) percentile.',w:'pipeline/14_onset.py → data/onset.json'},
+ {k:/our estimates and soil/,t:'Other onset sources and soil',s:'Onset: the same rule on CHIRPS v3, CHIRPS v2 (Earth Engine UCSB-CHG/CHIRPS/DAILY), NASA IMERG V07, JAXA GSMaP v8, ERA5-Land. Soil: iSDAsoil Africa (30 m model map), 0–20 cm, via Google Earth Engine.',f:'Days vs registry = our date − registry date. Soil values = mean over the woreda at 250 m. Sources are never blended.',w:'pipeline/16, 22 (onset); 17 (soil); 18 (packaging) → data/compare.json',c:[[/clay|sand|ph|org|n g/,'iSDAsoil model estimate (2001–2017 data), 0–20 cm depth.']]},
+ {k:/soil moisture/,t:'Soil moisture',s:'ERA5-Land monthly reanalysis (ECMWF / Copernicus Climate Change Service), band volumetric_soil_water_layer_1, via Google Earth Engine. A weather model, not a measurement; about 11 km pixels.',f:'Value = water in the top 0–7 cm (m³ per m³ of soil), area-weighted mean over the woreda or zone. Vs normal = month\'s value − average of the same calendar month 2018–2023.',w:'pipeline/23_ee_soil_moisture.py → data/soilmoisture_monthly_*.csv'},
+ {k:/crops farmers ask|^cropcmp~/,t:'Crops asked about vs crops grown',s:'Asked: crop keywords in English FarmerChat queries (DigiGreen/farmerchat-queries-large, Hugging Face, CC BY 4.0), Ethiopian rows with a region. Grown: HarvestStat Africa v1.2 (Lee et al. 2025), share of Meher harvested area, 2016–2021.',f:'Share = queries naming the crop ÷ crop-mentioning queries in the region. About 44% of Ethiopian queries have no region, so regional shares use only located queries.',w:'pipeline/20_query_crops.py, 19_crop_mix.py, 21_crop_tool_data.py'},
+ {k:/queries per month|what farmers asked/,t:'FarmerChat usage',s:'FarmerChat queries, DigiGreen/farmerchat-queries-large (Hugging Face, CC BY 4.0), Oct 2025 – May 2026, matched to admin-2 zones by a hand-checked name crosswalk (9,123 matched). Woredas show their parent zone.',f:'Counts per zone and month. Topics are keyword matches on the question text: weather (weather|rain|forecast|drought|climate|frost|flood|season), planting (plant|sow|seed|germinat|when to), pests, fertilizer.',w:'pipeline/01_match_zones.py, 02_usage.py → data/usage_monthly.csv'},
+ {k:/greenness vs normal/,t:'Greenness (NDVI) vs normal',s:'MODIS Terra + Aqua NDVI, 16-day, 500 m (MOD13A1 / MYD13A1) via Microsoft Planetary Computer; cropland weights from ESA WorldCover 2021.',f:'Cropland-weighted mean NDVI per zone or woreda. Vs normal = month\'s NDVI − average of the same month 2018–2024. Blank Jul–Oct 2025: no scenes in the archive.',w:'pipeline/04_ndvi.py, 11_admin3_ndvi.py, 12_admin3_tool_data.py'},
+ {k:/rainfall vs normal/,t:'Rainfall vs normal',s:'CHIRPS v3 monthly rainfall (Climate Hazards Center, UC Santa Barbara), mean over the zone or woreda.',f:'% = 100 × (month\'s rain ÷ average of the same month 2018–2024 − 1). Blank where the average is under 5 mm.',w:'pipeline/03_rain.py, 10_admin3_zones.py'},
+ {k:/farmerchat queries, oct/,t:'Query count',s:'FarmerChat queries Oct 2025 – May 2026 matched to this admin-2 zone (DigiGreen/farmerchat-queries-large, Hugging Face).',f:'Count of matched questions. A woreda shows its parent zone\'s count.',w:'pipeline/02_usage.py'},
+ {k:/usage group/,t:'Usage group',s:'FarmerChat queries and WorldPop 2020 population.',f:'Queries per 1,000 people, split into thirds (low / mid / high) across analysed zones (≥ 30 queries, not urban).',w:'pipeline/05_analysis.py'},
+ {k:/weather|planting/,t:'Weather/planting share',s:'FarmerChat query text.',f:'Share of the zone\'s queries that match the weather or planting keywords (see "Queries per month").',w:'pipeline/02_usage.py, 05_analysis.py'},
+ {k:/^results~/,t:'Usage vs season shift (Results)',s:'FarmerChat usage per zone (queries per 1,000 people), MODIS season markers (green-up date, peak greenness, season length, Jun–Oct mean), CHIRPS rainfall.',f:'Adjusted deviation = zone\'s season marker − its 2018–2024 average, minus the part explained by Mar–May and Jun–Sep rainfall anomalies (OLS fitted on 2018–2025 zone-years), minus that year\'s national median. Rank correlation = Spearman between usage and adjusted deviation; p-value two-sided. Regression: adjusted deviation on log usage, controlling for baseline peak greenness and population density. Association only, not proof of effect.',w:'pipeline/05_analysis.py → data/test_results.csv, regression_results.csv, tier_summary.csv'},
+ {k:/^study~/,t:'Study woredas: onset dates',s:CH,f:'Onset = first day from 15 May with ≥ 20 mm in 3 days and no 7-day dry spell (days under 1 mm) in the next 21 days. Normal = median onset 2018–2023. "vs normal" = onset − normal, in days (+ = later). 2026 only was checked against the registry.',w:'pipeline/25_onset_years.py'},
+ {k:/^study~\|(arm|zone|rank|woreda)/,t:'Study woredas: arm, zone, rank',s:'Experiment arm (Control / Treatment 1 / Treatment 2) from the project onset registry; zone from OCHA admin boundaries.',f:'Rank = position when sorted by 2026 onset vs normal, latest first.',w:'pipeline/13_arms.py → data/arms.json'},
+ {k:/^side~\|\|/,t:'Map and population details',s:'Population: WorldPop 2020 (1 km), summed over the boundary. Area and names: OCHA admin boundaries.',f:'Experiment arm: project onset registry.',w:'pipeline/02_usage.py, 10_admin3_zones.py, 13_arms.py'}
+];
+function srcOf(el){
+  const chart=el.closest('.chart'),h3=chart&&chart.querySelector('h3'),tbl=el.closest('table');
+  let title=h3?h3.textContent:'',col='',row='',val=el.textContent.trim();
+  if(tbl){const hd=tbl.rows[0];if(el.matches('td,th')){col=(hd.cells[el.cellIndex]||{}).textContent||'';row=el.parentNode.cells[el.closest('#otable')?1:0].textContent}
+    if(!title){const pv=tbl.previousElementSibling;if(pv&&/^H\d/.test(pv.tagName))title=pv.textContent}}
+  if(el.closest('.kpi')){title=el.closest('.kpi').textContent;val=el.closest('.kpi').querySelector('b').textContent;col=''}
+  if(el.closest('.meta'))title='';
+  const ctx=el.closest('#otable')?'study':el.closest('#cropcmp')?'cropcmp':el.closest('#results')?'results':'side',key=(ctx+'~'+title+'|'+col+'|'+row).toLowerCase(),e=SRC.find(x=>x.k.test(key));
+  return {e,title,col,row,val,key}}
+const escS=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const pop=document.getElementById('srcpop');
+function showSrc(ev,el){
+  let o=srcOf(el),e=o.e,html;
+  if(!e&&el.closest('#legend')){const L=LAYERS[layerKey];html=`<h4>${escS(L.label)}</h4><dl><dt>About this layer</dt><dd>${escS(L.note||'')}</dd><dt>Period</dt><dd>${escS(L.when||'')}</dd></dl>`}
+  else if(!e)return;
+  else{const cc=(e.c||[]).find(x=>x[0].test(o.col.toLowerCase()));
+    html=`<h4>${escS(e.t)}</h4><dl>${o.col||o.row?`<dt>You clicked</dt><dd>${o.col?'column "'+escS(o.col)+'"':''}${o.row?' · row "'+escS(o.row)+'"':''} · value ${escS(o.val)}</dd>`:''}${cc?`<dt>This column</dt><dd>${escS(cc[1])}</dd>`:''}<dt>Data source</dt><dd>${escS(e.s)}</dd><dt>Formula / how</dt><dd>${escS(e.f)}</dd><dt>Script and file</dt><dd>${escS(e.w)}</dd></dl>`}
+  pop.innerHTML='<span class="x" aria-label="Close">×</span>'+html;pop.style.display='block';
+  const r=pop.getBoundingClientRect(),x=Math.min(ev.clientX+12,innerWidth-r.width-8),y=Math.min(ev.clientY+12,innerHeight-r.height-8);
+  pop.style.left=Math.max(8,x)+'px';pop.style.top=Math.max(8,y)+'px'}
+document.addEventListener('click',ev=>{
+  if(ev.target.closest('#srcpop .x')){pop.style.display='none';return}
+  if(ev.target.closest('#srcpop'))return;
+  const el=ev.target.closest('.kpi,td,th,.meta,.chart h3,.chart svg,.chart .hint,#legend');
+  if(!el||el.closest('#intro,#method')||(el.matches('td.nm,td.nm *')))return pop.style.display='none';
+  if(el.closest('#side,#onsettab,#results')||el.closest('#legend'))showSrc(ev,el);else pop.style.display='none'},true);
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')pop.style.display='none'});
 // ---- first-visit guide and shareable link ----
 (function(){const box=document.getElementById('intro'),KEY='fc_sat_intro_seen';let seen=false;try{seen=localStorage.getItem(KEY)==='1'}catch(e){}
   if(!seen)box.style.display='flex';
@@ -548,13 +613,14 @@ function onsetTable(){
   // the only check we have: 2026 against the registry (it has no other year)
   let n=0,w=0;Object.keys(ONSET.w).forEach(c=>{const o=ONSETY.w[c],v=o&&o.y[YI(2026)];if(v==null)return;n++;if(Math.abs(v-ONSET.w[c].d)<=3)w++});
   document.getElementById('agree').innerHTML=`<b>Check against the registry (2026 only):</b> our estimate is within 3 days of the registry's onset date for ${Math.round(w/n*100)}% of the ${n} woredas it lists (Oromia and Amhara). The registry has no other year, so 2024 and 2025 could not be checked this way.`;
+  document.getElementById('method').innerHTML=onsetMethod(true);
   document.getElementById('tcount').textContent=rows.length+' woredas'+(arm==='all'?'':' in '+arm);
   const th=(key,label,cls)=>`<th data-k="${key}" class="${cls||''}${k===key?' sorted':''}" ${k===key?`data-dir="${dir<0?' ▼':' ▲'}"`:''}>${label}</th>`;
   const f=v=>v==null?'–':fdoy(v),d=v=>v==null?'–':`<span class="${v>0?'late':v<0?'early':''}">${v>0?'+':''}${v}</span>`;
   document.getElementById('otable').innerHTML='<thead><tr><th>Rank</th>'+th('name','Woreda','l')+'<th class="l">Zone</th>'+th('arm','Arm','l')+th('n','Normal')+th('y24','2024')+th('y25','2025')+th('y26','2026')+th('d24','2024 vs normal')+th('d25','2025 vs normal')+th('d26','2026 vs normal')+'</tr></thead><tbody>'+
-   rows.map(r=>`<tr data-c="${r.c}"><td>${r.rank??'–'}</td><td class="l"><b>${r.name}</b></td><td class="l">${r.zone}</td><td class="l">${r.arm}</td><td>${f(r.n)}</td><td>${f(r.y24)}</td><td>${f(r.y25)}</td><td>${f(r.y26)}</td><td>${d(r.d24)}</td><td>${d(r.d25)}</td><td>${d(r.d26)}</td></tr>`).join('')+'</tbody>';
+   rows.map(r=>`<tr data-c="${r.c}"><td>${r.rank??'–'}</td><td class="l nm"><b>${r.name}</b></td><td class="l">${r.zone}</td><td class="l">${r.arm}</td><td>${f(r.n)}</td><td>${f(r.y24)}</td><td>${f(r.y25)}</td><td>${f(r.y26)}</td><td>${d(r.d24)}</td><td>${d(r.d25)}</td><td>${d(r.d26)}</td></tr>`).join('')+'</tbody>';
   document.querySelectorAll('#otable th[data-k]').forEach(h=>h.onclick=()=>{const kk=h.dataset.k;osort=osort.k===kk?{k:kk,dir:-osort.dir}:{k:kk,dir:kk==='name'||kk==='arm'?1:-1};onsetTable()});
-  document.querySelectorAll('#otable tbody tr').forEach(tr=>tr.onclick=()=>{const c=tr.dataset.c;tab(1);layerKey='onset_v3_dev';document.getElementById('layer').value=layerKey;cur=months.indexOf('2026-06');mr.value=cur;setLevel(3);sel=c;paint();panel()})}
+  document.querySelectorAll('#otable tbody tr').forEach(tr=>tr.onclick=ev=>{if(!ev.target.closest('td.nm'))return;const c=tr.dataset.c;tab(1);layerKey='onset_v3_dev';document.getElementById('layer').value=layerKey;cur=months.indexOf('2026-06');mr.value=cur;setLevel(3);sel=c;paint();panel()})}
 document.getElementById('tarm').onchange=onsetTable;
 document.getElementById('t3').onclick=()=>tab(3);
 document.getElementById('t1').onclick=()=>tab(1);document.getElementById('t2').onclick=()=>tab(2);

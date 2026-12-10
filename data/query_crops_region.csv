@@ -1,0 +1,13 @@
+region,queries,crop_queries,Teff,Maize,Wheat,Barley,Sorghum,Millet,Coffee,Faba/field beans and peas,Chickpea and lentil,Potato,Sesame,Sugarcane,Banana,Enset,"Onion, tomato, vegetables",has_area_data
+,16894,6873,613,1848,1777,348,80,10,663,291,6,453,8,29,141,89,659,False
+Addis Ababa,3030,1550,127,392,556,57,19,1,80,59,2,89,4,1,14,11,182,False
+Afar,395,206,15,50,45,1,20,2,10,26,0,10,5,0,5,0,18,True
+Amhara,3991,1946,308,408,592,93,37,2,46,77,22,82,18,3,17,15,252,True
+Benishangul Gumuz,120,57,1,35,9,0,2,0,2,0,0,0,0,0,0,0,9,True
+Dire Dawa,115,48,7,17,7,0,5,0,2,0,0,4,0,0,2,1,3,True
+Gambela,245,134,6,77,14,0,6,0,10,1,0,0,0,0,12,0,9,True
+Harari,125,60,0,11,27,0,0,0,3,2,0,1,0,0,0,0,16,True
+Oromia,11491,5621,318,1210,1470,353,102,9,782,256,21,592,10,48,103,19,478,True
+Sidama,40,18,0,0,5,0,0,0,7,0,0,2,0,0,1,0,3,True
+Somali,837,469,25,135,115,10,54,0,12,29,0,11,11,0,6,0,79,True
+Tigray,831,444,47,46,50,22,18,0,5,11,3,19,7,0,0,1,226,True

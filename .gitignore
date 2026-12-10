@@ -1,4 +1,5 @@
-# publish only the tool and the code that builds it
+# publish the tool, the code that builds it, the aggregated data and the EDA notebooks.
+# Never published: credentials (.env, client_secret*), private notes, raw downloads (raw_data/), raw FarmerChat records.
 /*
 !/.gitignore
 !/README.md
@@ -6,3 +7,9 @@
 !/pipeline/
 __pycache__/
 !/handout/
+!/data/
+/data/log_*.txt
+/data/ndvi_16day_backup.csv
+/data/onset_years_*
+!/boundaries/
+!/eda/
